@@ -1,0 +1,185 @@
+namespace breezy
+
+// Tiny Planet uses a curved road and a turning ocean. The two tyres remain
+// tangent to the track even as the radius changes during the pull-back.
+const PLANET_R: f64 = 2.54
+
+struct Planet {
+    ocean: Mesh
+    belt: Mesh
+    land: Mesh
+    saturn: Mesh
+    moon: Mesh
+    puff: Mesh
+    grove: Mesh
+}
+
+fn planetary_radius(t: f64) -> f64 {
+    PLANET_R / std.f64.max(0.055,smooth_unit(t))
+}
+
+fn centre_drop(radius: f64) -> f64 {
+    let centres = radius+WHEEL_RADIUS
+    std.f64.sqrt(centres*centres-1.0)-WHEEL_RADIUS
+}
+
+fn planet_shot(s: Screen, q: Shot, amount: f64) -> Shot {
+    let size = std.f64.max(12.07+1.09*s.short,7.89/s.aspect)
+    let frame = shot(q.yaw,q.pitch+0.046,q.x,-1.17+(q.y-1.538)*0.28,q.zoom*s.framing/size)
+    shot_mix(q,frame,smooth_unit(amount))
+}
+
+fn orbital_point(angle: f64, r: f64, z: f64) -> P {
+    p(sn(angle)*r,cs(angle)*r,z)
+}
+
+fn belt_band(mut g: Geo, r: f64, left: f64, right: f64, color: u32, dash: bool) {
+    for i in 0..192 {
+        if dash && i%6 > 2 { continue }
+        let a = GTAU*i.to_f64()/192.0
+        let b = GTAU*(i+1).to_f64()/192.0
+        let n = orbital_point(a,1.0,0.0)
+        let m = orbital_point(b,1.0,0.0)
+        triangle(mut g,orbital_point(a,r,left),orbital_point(b,r,left),orbital_point(b,r,right),
+            color,0.025,n,m,m)
+        triangle(mut g,orbital_point(a,r,left),orbital_point(b,r,right),orbital_point(a,r,right),
+            color,0.025,n,m,n)
+    }
+}
+
+fn planet_track() -> Geo {
+    let g = geo()
+    belt_band(mut g,PLANET_R,-0.37,0.37,0xf1c281u32,false)
+    belt_band(mut g,PLANET_R+0.004,-0.031,0.031,0xfff8d5u32,true)
+    for side in [-1.0f64,1.0] {
+        let z = side*0.365
+        belt_band(mut g,PLANET_R+0.004,z-side*0.058,z-side*0.009,0xfff8d5u32,false)
+        ring(mut g,p(0.0,0.0,z),PLANET_R-0.046,0.056,0xffdfabu32,0.04,96,8,0.0,GTAU,flat())
+        ring(mut g,p(0.0,0.0,z),PLANET_R-0.119,0.081,0xb7794au32,0.04,96,8,0.0,GTAU,flat())
+    }
+    g
+}
+
+fn miniature_land() -> Geo {
+    let g = geo()
+    ball(mut g,p(0.0,0.0,0.0),p(0.72,0.186,0.635),0xeec38bu32,0.016,flat(),20)
+    ball(mut g,p(0.0,0.103,0.0),p(0.612,0.149,0.514),0x99bd4bu32,0.012,flat(),16)
+    for i in 0..14 {
+        let a = i.to_f64()*2.39996
+        let d = 0.093+0.095*jitter(a)
+        let c = tint3(0x70a74au32,0xbed863u32,jitter(a+4.0))
+        ball(mut g,p(0.461*sn(a),0.151,0.367*cs(a)),p(d,d*0.706,d),c,0.015,flat(),9)
+    }
+    g
+}
+
+fn small_grove() -> Geo {
+    let g = geo()
+    pine(mut g,-0.236,0.188,0.025,0.591)
+    pine(mut g,0.037,0.213,-0.161,0.796)
+    pine(mut g,0.258,0.187,0.104,0.449)
+    pine(mut g,-0.103,0.217,0.199,0.381)
+    g
+}
+
+fn gas_giant() -> Geo {
+    let g = geo()
+    ball(mut g,p(0.0,0.0,0.0),p(1.0,1.0,1.0),0xffab62u32,0.04,flat(),54)
+    let bands = [0xffda93u32,0xf5955eu32,0xf7b372u32,0xfed28bu32,0xffedb3u32,0xf69764u32,0xffca79u32]
+    for j in 0..7 {
+        let ra = 1.282+j.to_f64()*0.088
+        let rb = ra+if j==3 { 0.023 } else { 0.088 }
+        for i in 0..104 {
+            let u = GTAU*i.to_f64()/104.0
+            let v = GTAU*(i+1).to_f64()/104.0
+            quad(mut g,p(ra*cs(u),0.0,ra*sn(u)),p(rb*cs(u),0.0,rb*sn(u)),
+                p(rb*cs(v),0.0,rb*sn(v)),p(ra*cs(v),0.0,ra*sn(v)),bands[j],2.1)
+        }
+    }
+    g
+}
+
+fn planet_assets() -> Planet needs { GL } {
+    let ocean = geo()
+    ball(mut ocean,p(0.0,0.0,0.0),p(1.0,1.0,1.0),0x108ac9u32,0.13,flat(),64)
+    let moon = geo()
+    ball(mut moon,p(0.0,0.0,0.0),p(1.0,1.0,1.0),0x9fe8e5u32,0.07,flat(),36)
+    for i in 0..16 {
+        let v = -0.84+1.68*jitter(i.to_f64())
+        let h = std.f64.sqrt(1.0-v*v)
+        let a = 2.4*i.to_f64()
+        let center = p(h*sn(a),v,h*cs(a))
+        let r = 0.048+0.123*jitter(a+0.79)
+        ball(mut moon,times(center,1.001-r*0.733),p(r,r,r),0x68b7c7u32,0.015,flat(),12)
+    }
+    let puff = geo()
+    cloud(mut puff,0.0,0.0,0.0,0.259)
+    Planet {
+        ocean:upload(move ocean,true)
+        belt:upload(planet_track(),true)
+        land:upload(miniature_land(),true)
+        saturn:upload(gas_giant(),true)
+        moon:upload(move moon,true)
+        puff:upload(move puff,false)
+        grove:upload(small_grove(),true)
+    }
+}
+
+// Latitude is measured from the tyre track. Local Y always points outward.
+fn anchor(globe: Transform, lon: f64, lat: f64, r: f64, scale: f64) -> Transform {
+    let up = p(sn(lon)*cs(lat),cs(lon)*cs(lat),sn(lat))
+    let right = p(cs(lon),-sn(lon),0.0)
+    let axes = R3 { a:right,b:up,c:cross3(right,up) }
+    compose(globe,size3(xform(times(up,r),axes),scale))
+}
+
+fn little_planet(mut list: Vec<Instance>, planet: Planet, coast: Coast, pic: Picture) {
+    let radius = planetary_radius(pic.space)
+    let level = smooth(0.12,0.88,pic.space)
+    let r = radius-mix1(0.91,0.095,smooth_unit(pic.space))
+    let t = pic.time
+    let spin_angle = wrap(pic.orbit_angle)
+    let globe = xform(p(0.0,-centre_drop(radius),0.0),spin(0.0,0.0,spin_angle))
+    place(mut list,planet.ocean,size3(globe,r),16,false)
+    let ratio = radius/PLANET_R
+    let width = mix1(4.77,1.0,smooth_unit(pic.space))
+    place(mut list,planet.belt,scaled(globe,ratio,ratio,width),17,false)
+    if level <= 0.001 { return }
+    let home = anchor(globe,-0.988,0.511,r+0.025,0.20*level)
+    place(mut list,coast.island,home,18,false)
+    for i in 0..5 {
+        let lon = 0.227+i.to_f64()*1.079
+        let lat = if i%2 == 0 { -0.48 } else { 0.529 }
+        let size = level*(0.75+0.19*sn(i.to_f64()*6.71))
+        let green = anchor(globe,lon,lat,r-0.032,size)
+        place(mut list,planet.land,green,18,false)
+        place(mut list,planet.grove,green,18,false)
+    }
+    let front = anchor(globe,-0.564,1.148,r-0.043,0.87*level)
+    place(mut list,planet.land,front,18,false)
+    place(mut list,planet.grove,front,18,false)
+    let far = anchor(globe,2.8,-1.186,r-0.035,level)
+    place(mut list,planet.land,far,18,false)
+    place(mut list,planet.grove,far,18,false)
+    let house = anchor(globe,2.33,0.934,r+0.036,0.15*level)
+    place(mut list,coast.island,house,18,false)
+    for i in 0..3 {
+        let a = i.to_f64()*2.16
+        let ship = anchor(globe,a+0.27+sn(t*0.423+a)*0.14,0.659+0.213*sn(a*4.1),
+            r+0.011*cs(t*2.4+a),0.295*level)
+        place(mut list,coast.boat,compose(ship,rotation(0.0,-0.36,0.051*sn(t+a))),19,false)
+    }
+    let puff = anchor(globe,-2.035,0.93,r+0.153,level)
+    place(mut list,planet.puff,puff,20,false)
+    let aspect = pic.screen.aspect
+    let compact = saturate((1.47-aspect)*1.2)
+    let sx = -11.63+6.86*compact
+    let planet_pos = p(sx,1.865+0.24*sn(0.37*t)+1.42*compact,-8.05)
+    place(mut list,planet.saturn,size3(xform(planet_pos,spin(0.31,0.0,0.306)),level*(1.69-0.932*compact)),21,false)
+    let moon = p(6.68-6.891*compact,2.026+0.32*sn(t*0.21)+1.356*compact,-12.5)
+    place(mut list,planet.moon,size3(xform(moon,spin(0.123,t*0.081,-0.23)),level*(1.395-0.72*compact)),22,false)
+    for side in [-1.0f64,1.0] {
+        let cloud_pos = p(side*(4.75+0.21*sn(t*0.368+side)),0.36+side*0.821+0.16*sn(t*0.36),-2.89)
+        place(mut list,planet.puff,size3(xform(cloud_pos,spin(0.0,0.0,-side*0.316)),level*1.58),20,false)
+    }
+}

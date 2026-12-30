@@ -1,0 +1,143 @@
+namespace breezy
+
+// A striped lighthouse, its keeper's cottage and a crescent of salt pines.
+fn pine(mut g: Geo, x: f64, y: f64, z: f64, h: f64) {
+    rod(mut g,p(x,y,z),p(x,y+0.5*h,z),0.033*h,0.018*h,0x725c40u32,0.0,6)
+    for j in 0..3 {
+        let u = j.to_f64()
+        let a = y+(0.18+0.205*u)*h
+        let color = tint3(0x336c51u32,0x69964fu32,0.33*u)
+        rod(mut g,p(x,a,z),p(x,a+0.45*h,z),(0.177-0.031*u)*h,0.008*h,color,0.013,9)
+    }
+}
+
+fn cottage(mut g: Geo, x: f64, y: f64, z: f64) {
+    let white: u32 = 0xffefd4
+    let roof: u32 = 0xc15337
+    let trim: u32 = 0x825041
+    block(mut g,p(x,y+0.47,z),p(1.69,0.94,1.08),white,0.03,flat())
+    for side in [-1.0f64,1.0] {
+        let xx = x+side*0.844
+        tri(mut g,p(xx,y+0.94,z-0.54),p(xx,y+0.94,z+0.54),p(xx,y+1.47,z),white,0.02)
+        block(mut g,p(x,y+1.182,z+side*0.337),p(1.92,0.09,0.914),roof,0.06,spin(side*0.72,0.0,0.0))
+        block(mut g,p(xx+0.016*side,y+0.37,z),p(0.045,0.74,0.32),trim,0.01,flat())
+        for i in 0..3 {
+            let offset = x+(i.to_f64()-1.0)*0.52
+            block(mut g,p(offset,y+0.54,z+side*0.555),p(0.21,0.39,0.034),0x33596bu32,0.08,flat())
+            block(mut g,p(offset,y+0.54,z+side*0.578),p(0.16,0.32,0.026),0x416b79u32,2.6,flat())
+        }
+    }
+    block(mut g,p(x-0.51,y+1.39,z-0.2),p(0.19,0.44,0.21),trim,0.01,flat())
+}
+
+fn world_island() -> Geo {
+    let g = geo()
+    let rock = [0xb9ad94u32,0xd3bd95u32,0xb4afa0u32,0xe5c99bu32]
+    let moss = [0x689644u32,0x91ac49u32,0xa5ba54u32,0x7b9e43u32]
+    ball(mut g,p(0.0,-0.58,0.0),p(3.94,1.05,3.02),0xc6b490u32,0.014,flat(),26)
+    ball(mut g,p(0.0,0.25,0.0),p(3.34,0.49,2.64),0x96b258u32,0.012,flat(),24)
+    for i in 0..32 {
+        let a = GTAU*i.to_f64()/32.0
+        let x = (3.49+0.28*sn(9.0*a))*cs(a)
+        let z = (2.69+0.22*cs(11.0*a))*sn(a)
+        let h = 0.78+0.17*sn(7.0*a)
+        ball(mut g,p(x,-0.54,z),p(0.64,h,0.71),rock[i%4],0.018,spin(0.0,a,a*0.17),9)
+        ball(mut g,p(0.82*x,0.315+0.063*cs(13.0*a),0.79*z),p(0.69,0.3,0.47),
+            moss[(i*3)%4],0.013,spin(0.0,a,0.0),10)
+    }
+    pine(mut g,-2.53,0.49,0.73,1.14)
+    pine(mut g,-1.94,0.57,-0.46,1.52)
+    pine(mut g,2.56,0.49,-0.55,1.66)
+    pine(mut g,2.84,0.51,0.23,1.05)
+    cottage(mut g,1.14,0.64,0.84)
+    let x = -0.398
+    rod(mut g,p(x,0.48,0.0),p(x,0.86,0.0),0.94,0.87,0xe5cc9bu32,0.08,28)
+    for i in 0..5 {
+        let y = 0.86+i.to_f64()*0.738
+        let r = 0.857-i.to_f64()*0.069
+        let color = if i%2 == 0 { 0xfff2dau32 } else { 0xe84c39u32 }
+        rod(mut g,p(x,y,0.0),p(x,y+0.74,0.0),r,r-0.069,color,0.055,32)
+        if i%2 == 0 {
+            for j in 0..6 {
+                let a = GTAU*j.to_f64()/6.0
+                let place = p(x+(r-0.024)*sn(a),y+0.362,(r-0.024)*cs(a))
+                block(mut g,place,p(0.156,0.292,0.05),0x254359u32,2.6,spin(0.0,a,0.0))
+            }
+        }
+    }
+    let rail: u32 = 0x27404c
+    let xy = spin(GPI*0.5,0.0,0.0)
+    rod(mut g,p(x,4.54,0.0),p(x,4.73,0.0),0.57,0.74,rail,0.11,24)
+    ring(mut g,p(x,4.72,0.0),0.74,0.04,rail,0.25,28,6,0.0,GTAU,xy)
+    rod(mut g,p(x,4.73,0.0),p(x,5.51,0.0),0.45,0.45,0xffe5a5u32,3.0,24)
+    for i in 0..12 {
+        let a = GTAU*i.to_f64()/12.0
+        let xx = x+0.67*cs(a)
+        let z = 0.67*sn(a)
+        rod(mut g,p(xx,4.73,z),p(xx,5.51,z),0.023,0.017,rail,0.3,6)
+    }
+    ring(mut g,p(x,5.21,0.0),0.71,0.022,rail,0.26,28,6,0.0,GTAU,xy)
+    ring(mut g,p(x,5.5,0.0),0.71,0.058,rail,0.2,28,6,0.0,GTAU,xy)
+    rod(mut g,p(x,5.51,0.0),p(x,5.95,0.0),0.745,0.082,0xe3432fu32,0.18,28)
+    rod(mut g,p(x,5.93,0.0),p(x,6.23,0.0),0.04,0.021,rail,0.2,8)
+    ball(mut g,p(x,6.24,0.0),p(0.067,0.067,0.067),0xffd276u32,3.0,flat(),10)
+    g
+}
+
+fn world_pool() -> Geo {
+    let g = geo()
+    for i in 0..54 {
+        let a = i.to_f64()*2.39996
+        let r = 4.72+0.29*sn(i.to_f64()*1.71)
+        ball(mut g,p(r*cs(a),-0.874,0.8*r*sn(a)),p(0.34,0.015,0.071),0xfff6dfu32,0.03,flat(),8)
+    }
+    g
+}
+
+fn sail_point(u: f64, v: f64, side: f64) -> P {
+    let width = if side > 0.0 { 1.04 } else { 0.86 }
+    let height = if side > 0.0 { 2.16 } else { 1.89 }
+    let x = side*(0.049+u*width*(1.0-v))
+    let y = 0.53+height*v+0.048*u*(1.0-v)
+    let z = (0.16*sn(GPI*u)+0.08*u)*(1.0-v)
+    p(x,y,z)
+}
+
+fn world_boat() -> Geo {
+    let g = geo()
+    loft(mut g,[
+        station(-1.2,0.32,0.0,0.01,0.01),station(-0.96,0.20,0.0,0.14,0.20),
+        station(-0.72,0.16,0.0,0.15,0.31),station(0.28,0.14,0.0,0.13,0.34),
+        station(0.90,0.20,0.0,0.12,0.23),station(1.18,0.33,0.0,0.02,0.01)
+    ],0xe95637u32,0.16,16,3,0)
+    ball(mut g,p(0.0,0.267,0.0),p(1.1,0.065,0.33),0xfff4d9u32,0.09,flat(),16)
+    rod(mut g,p(0.0,0.31,0.0),p(0.0,2.90,0.0),0.028,0.019,0x805a3cu32,0.1,8)
+    rod(mut g,p(-0.08,0.54,0.0),p(1.03,0.54,0.0),0.023,0.019,0xb87434u32,0.12,7)
+    for side in [-1.0f64,1.0] {
+        for j in 0..12 {
+            let v = j.to_f64()/12.0
+            let t = (j+1).to_f64()/12.0
+            let color = if j == 8 && side > 0.0 { 0xe84e36u32 } else { 0xfff5dbu32 }
+            for i in 0..8 {
+                let a = i.to_f64()/8.0
+                let b = (i+1).to_f64()/8.0
+                quad(mut g,sail_point(a,v,side),sail_point(b,v,side),
+                    sail_point(b,t,side),sail_point(a,t,side),color,0.03)
+            }
+        }
+    }
+    tri(mut g,p(0.0,2.91,0.0),p(-0.55,2.83,0.09),p(0.0,2.72,0.0),0xe34232u32,0.05)
+    g
+}
+
+fn world_wake() -> Geo {
+    let g = geo()
+    for side in [-1.0f64,1.0] {
+        for i in 0..12 {
+            let x = -0.88-i.to_f64()*0.18
+            let z = side*(0.12+0.05*i.to_f64())
+            ball(mut g,p(x,0.028,z),p(0.193,0.012,0.041),0xfff6e1u32,0.02,flat(),8)
+        }
+    }
+    g
+}

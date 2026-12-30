@@ -1,0 +1,4 @@
+interface:
+  display_name: "Blood Scene"
+  short_description: "Build an interactive 3D scene in one HTML file"
+  default_prompt: "Use $blood-scene to turn my idea into a 3D model with moving parts and an offline web page."

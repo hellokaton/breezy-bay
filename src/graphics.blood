@@ -1,0 +1,289 @@
+namespace breezy
+
+// GL names are small, browser-local handles. No geometry or matrices live in
+// the host. The interleaved vertex layout is xyz, normal, sRGB and gloss.
+const ARRAY_BUFFER: u32 = 0x8892
+const ELEMENTS: u32 = 0x8893
+const STATIC_DRAW: u32 = 0x88e4
+const FLOAT_TYPE: u32 = 0x1406
+const UNSIGNED_INT: u32 = 0x1405
+const TRIANGLES: u32 = 4
+const LINES: u32 = 1
+const TEXTURE: u32 = 0x0de1
+const FRAMEBUFFER: u32 = 0x8d40
+const DEPTH_TEST: u32 = 0x0b71
+const DEPTH_BIT: u32 = 0x0100
+const POLYGON_OFFSET: u32 = 0x8037
+
+@derive(Copy)
+struct Mesh {
+    vao: u32
+    count: i32
+    wire_count: i32
+}
+
+fn attrib(location: u32, size: i32, offset: i32) needs { GL } {
+    GL.enable_attrib(location)
+    GL.describe(location,size,FLOAT_TYPE,false,40,offset)
+}
+
+// Append a line list to the index buffer, leaving the triangle range intact.
+// Each edge follows the same positions and deformation as the solid pass.
+fn upload(move shape: Geo, wire: bool) -> Mesh needs { GL } {
+    let vao = GL.create_array()
+    GL.bind_array(vao)
+    GL.bind_buffer(ARRAY_BUFFER,GL.create_buffer())
+    GL.vertices(ARRAY_BUFFER,shape.verts,STATIC_DRAW)
+    attrib(0,3,0)
+    attrib(1,3,12)
+    attrib(2,3,24)
+    attrib(3,1,36)
+    let list = move shape.indices
+    let count = list.len()
+    if wire {
+        for i in 0u64..(count / 3u64) {
+            let k = i*3u64
+            let a = list[k]
+            let b = list[k+1u64]
+            let c = list[k+2u64]
+            list.push(a)
+            list.push(b)
+            list.push(b)
+            list.push(c)
+            list.push(c)
+            list.push(a)
+        }
+    }
+    GL.bind_buffer(ELEMENTS,GL.create_buffer())
+    GL.indices(ELEMENTS,list,STATIC_DRAW)
+    GL.bind_array(0)
+    Mesh { vao, count:count.to_i32(), wire_count:(list.len()-count).to_i32() }
+}
+
+struct Program {
+    program: u32
+    model: u32
+    kind: u32
+    eye: u32
+    right: u32
+    up: u32
+    aim: u32
+    lens: u32
+    light: u32
+    light_right: u32
+    light_up: u32
+    time: u32
+    climate: u32
+    beacon: u32
+    ship: u32
+    depth: u32
+    ink: u32
+    route: u32
+    space: u32
+    screen_info: u32
+}
+
+fn shader(stage: u32, src: str) -> u32 needs { GL } {
+    let id = GL.create_shader(stage)
+    GL.source(id,std.bytes.of_str(src))
+    GL.compile(id)
+    id
+}
+
+fn location(id: u32, name: str) -> u32 needs { GL } {
+    GL.uniform(id,std.bytes.of_str(name))
+}
+
+fn link(vert: str, frag: str) -> Program needs { GL } {
+    let id = GL.create_program()
+    let vs = shader(0x8b31,vert)
+    let fs = shader(0x8b30,frag)
+    GL.attach(id,vs)
+    GL.attach(id,fs)
+    GL.link(id)
+    GL.drop_shader(vs)
+    GL.drop_shader(fs)
+    Program {
+        program:id, model:location(id,"model"), kind:location(id,"kind")
+        eye:location(id,"eye"), right:location(id,"rightAxis"), up:location(id,"upAxis")
+        aim:location(id,"forwardAxis"), lens:location(id,"lens"), light:location(id,"sunDir")
+        light_right:location(id,"sunRight"), light_up:location(id,"sunUp")
+        time:location(id,"motion"), climate:location(id,"weather")
+        beacon:location(id,"tower"), ship:location(id,"boat")
+        depth:location(id,"shadowMap"), ink:location(id,"ink")
+        route:location(id,"route"), space:location(id,"space"), screen_info:location(id,"resolution")
+    }
+}
+
+struct Painter {
+    sky: Program
+    color: Program
+    shadow: Program
+    target: u32
+    depth: u32
+    resolution: i32
+    ready: bool
+}
+
+struct Shaders {
+    sky_vert: str
+    sky_frag: str
+    model_vert: str
+    model_frag: str
+    shadow_vert: str
+    shadow_frag: str
+}
+
+fn painter_init(s: Screen, shaders: Shaders) -> Painter needs { GL } {
+    let n: i32 = if s.width < 650 { 1024 } else { 1536 }
+    let depth = GL.create_texture()
+    GL.bind_texture(TEXTURE,depth)
+    GL.texture_store(TEXTURE,1,0x81a6,n,n)
+    GL.texture_param(TEXTURE,0x2802,0x812f)
+    GL.texture_param(TEXTURE,0x2803,0x812f)
+    GL.texture_param(TEXTURE,0x2800,0x2601)
+    GL.texture_param(TEXTURE,0x2801,0x2601)
+    GL.texture_param(TEXTURE,0x884c,0x884e)
+    GL.texture_param(TEXTURE,0x884d,0x0203)
+    let target = GL.create_framebuffer()
+    GL.bind_framebuffer(FRAMEBUFFER,target)
+    GL.attach_texture(FRAMEBUFFER,0x8d00,TEXTURE,depth,0)
+    let empty: [u32; 1] = [0u32]
+    GL.buffer_list(empty)
+    GL.read_buffer(0)
+    let ready = GL.framebuffer_status(FRAMEBUFFER) == 0x8cd5
+    GL.bind_framebuffer(FRAMEBUFFER,0)
+    Painter {
+        sky:link(shaders.sky_vert,shaders.sky_frag)
+        color:link(shaders.model_vert,shaders.model_frag)
+        shadow:link(shaders.shadow_vert,shaders.shadow_frag)
+        target, depth, resolution:n, ready
+    }
+}
+
+struct Instance {
+    mesh: Mesh
+    model: Transform
+    kind: i32
+    casts: bool
+}
+
+fn place(mut list: Vec<Instance>, mesh: Mesh, model: Transform, kind: i32, casts: bool) {
+    list.push(Instance { mesh,model,kind,casts })
+}
+
+fn uniform_p(id: u32, v: P) needs { GL } {
+    if id != 0u32 { GL.three(id,v.x,v.y,v.z) }
+}
+
+struct Light {
+    position: P
+    side: P
+    up: P
+    warmth: f64
+    darkness: f64
+    sky: f64
+}
+
+fn time_of_day(t: f64) -> Light {
+    let gold = smooth(0.0,1.0,t)
+    let night = smooth(1.0,2.0,t)
+    let dir = norm3(p(0.622-0.897*night,0.983-0.522*gold+0.403*night,0.437-0.743*gold+0.123*night))
+    let side = norm3(cross3(p(0.0,1.0,0.0),dir))
+    Light { position:dir,side,up:cross3(dir,side),warmth:gold,darkness:night,sky:t }
+}
+
+struct Picture {
+    camera: Camera
+    sun: Light
+    screen: Screen
+    time: f64
+    distance: f64
+    breeze: f64
+    flutter: f64
+    wire: f64
+    bell: f64
+    tower: P
+    boat: P
+    route: f64
+    space: f64
+    orbit_angle: f64
+}
+
+fn uniforms(program: Program, pic: Picture) needs { GL } {
+    GL.use_program(program.program)
+    let cam = pic.camera
+    let sun = pic.sun
+    uniform_p(program.eye,cam.eye)
+    uniform_p(program.right,cam.right)
+    uniform_p(program.up,cam.up)
+    uniform_p(program.aim,cam.aim)
+    uniform_p(program.light,sun.position)
+    uniform_p(program.light_right,sun.side)
+    uniform_p(program.light_up,sun.up)
+    uniform_p(program.beacon,pic.tower)
+    uniform_p(program.ship,pic.boat)
+    GL.one(program.route,pic.route)
+    GL.one(program.space,pic.space)
+    GL.two(program.lens,cam.extent*cam.ratio,cam.extent)
+    GL.two(program.screen_info,pic.screen.px.to_f64(),pic.screen.py.to_f64())
+    GL.four(program.time,pic.time,pic.distance,pic.breeze,pic.flutter)
+    GL.four(program.climate,sun.warmth,sun.darkness,pic.wire,pic.bell)
+}
+
+fn draw_scene(p: Program, list: [Instance], shadows: bool, wire: bool) needs { GL } {
+    GL.integer(p.ink,if wire {1} else {0})
+    for i in 0u64..list.len() {
+        let item = list[i]
+        if shadows && !item.casts { continue }
+        if wire && item.mesh.wire_count == 0 { continue }
+        GL.integer(p.kind,item.kind)
+        GL.matrix(p.model,false,packed(item.model))
+        GL.bind_array(item.mesh.vao)
+        if wire {
+            GL.indexed(LINES,item.mesh.wire_count,UNSIGNED_INT,item.mesh.count*4)
+        } else {
+            GL.indexed(TRIANGLES,item.mesh.count,UNSIGNED_INT,0)
+        }
+    }
+}
+
+fn render(p: Painter, list: [Instance], pic: Picture) needs { GL } {
+    GL.enable(DEPTH_TEST)
+    GL.bind_framebuffer(FRAMEBUFFER,p.target)
+    GL.viewport(0,0,p.resolution,p.resolution)
+    GL.clear(DEPTH_BIT)
+    GL.color_mask(false,false,false,false)
+    GL.enable(POLYGON_OFFSET)
+    GL.offset(1.16,1.62)
+    uniforms(p.shadow,pic)
+    draw_scene(p.shadow,list,true,false)
+    GL.disable(POLYGON_OFFSET)
+    GL.color_mask(true,true,true,true)
+    GL.bind_framebuffer(FRAMEBUFFER,0)
+    GL.viewport(0,0,pic.screen.px,pic.screen.py)
+    GL.clear(DEPTH_BIT)
+    GL.disable(DEPTH_TEST)
+    GL.bind_array(0)
+    uniforms(p.sky,pic)
+    GL.draw(TRIANGLES,0,3)
+    GL.enable(DEPTH_TEST)
+    uniforms(p.color,pic)
+    GL.bind_texture(TEXTURE,p.depth)
+    GL.integer(p.color.depth,0)
+    let crossing = pic.space > 0.0 && pic.space < 0.74
+    if crossing {
+        GL.enable(0x0be2)
+        GL.blend_func(0x0302,0x0303)
+    }
+    draw_scene(p.color,list,false,false)
+    if pic.wire > 0.001 {
+        GL.depth_func(0x0203)
+        GL.depth_mask(false)
+        draw_scene(p.color,list,false,true)
+        GL.depth_mask(true)
+        GL.depth_func(0x0201)
+    }
+    if crossing { GL.disable(0x0be2) }
+    GL.bind_array(0)
+}

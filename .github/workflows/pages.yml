@@ -1,0 +1,67 @@
+name: Publish Breezy Bay
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      BLOOD_OFFLINE: "1"
+      BLOOD_WASM_LD: /usr/bin/wasm-ld-18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install the pinned Blood toolchain
+        run: |
+          if ! command -v clang-18 || ! command -v wasm-ld-18; then
+            sudo apt-get -qq update
+            sudo apt-get -y install clang-18 lld-18
+          fi
+          mkdir -p "$RUNNER_TEMP/blood"
+          cd "$RUNNER_TEMP/blood"
+          curl --fail --show-error --silent --location --retry 3 \
+            https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz \
+            -o blood.tar.gz
+          echo 'cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a  blood.tar.gz' | sha256sum --check
+          tar -xzf blood.tar.gz
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Test the simulation and compile the standalone page
+        run: |
+          blood --version
+          blood check --all-errors
+          blood test --release
+          python -m pip install -r requirements.txt
+          python tools/build.py --all --check
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

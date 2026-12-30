@@ -1,0 +1,245 @@
+namespace breezy
+
+// A miniature, sample-free rhythm section. Render each voice once at the
+// first gesture. The audio clock, independent of the video frame rate, then
+// schedules short phrases against the *measured* speed of the rear wheel.
+const AUDIO_RATE: i32 = 32000
+const THUMP: i32 = 0
+const CLACK: i32 = 1
+const CHAIN: i32 = 2
+const BASS: i32 = 3
+const WOOD: i32 = 4
+const STRING: i32 = 5
+const ORB: i32 = 6
+const HONK: i32 = 7
+const BELL: i32 = 8
+const SURF: i32 = 9
+const HUB: i32 = 10
+const BRUSH: i32 = 11
+
+struct Band {
+    ready: bool
+    enabled: bool
+    muted: bool
+    running: bool
+    next: f64
+    step: i32
+    tempo: i32
+}
+
+fn band() -> Band {
+    Band { ready:false, enabled:false, muted:false, running:false, next:0.0, step:0, tempo:-1 }
+}
+
+fn tempo(kmh: f64) -> f64 { 72.0+2.25*std.f64.clamp(kmh,0.0,36.0) }
+fn pitch(semitones: f64) -> f64 { std.f64.exp(semitones*0.05776226504666211) }
+
+fn duration(id: i32) -> f64 {
+    match id {
+        0 => 0.305
+        1 => 0.196
+        2 => 0.093
+        3 => 0.42
+        4 => 0.53
+        5 => 0.82
+        6 => 0.69
+        7 => 0.219
+        8 => 1.34
+        9 => 2.7
+        10 => 0.078
+        _ => 0.26
+    }
+}
+
+fn voice_wave(id: i32, t: f64, hiss: f64, low: f64, air: f64) -> f64 {
+    let phase = GTAU*t
+    if id == THUMP {
+        let p = phase*52.0+16.25*(1.0-std.f64.exp(-52.0*t))
+        return std.f64.tanh(1.35*sn(p))*std.f64.exp(-14.5*t)
+            +0.24*hiss*std.f64.exp(-245.0*t)
+    }
+    if id == CLACK {
+        let body = sn(phase*278.0)+0.52*sn(phase*494.3)
+        let snap = hiss-0.83*low
+        return 0.45*body*std.f64.exp(-28.0*t)+0.44*snap*std.f64.exp(-22.0*t)
+            +0.27*air*pulse(t,0.017,0.011)
+    }
+    if id == CHAIN {
+        return (0.48*air+0.15*sn(phase*5823.0)+0.113*sn(phase*7643.0))*std.f64.exp(-54.0*t)
+    }
+    if id == BASS {
+        let p = phase*110.0+0.46*(1.0-std.f64.exp(-70.0*t))
+        let pluck = 0.32*sn(2.0*p)+0.18*sn(3.0*p)+0.11*sn(4.0*p)
+        return (0.8*sn(p)+pluck*std.f64.exp(-19.0*t))*std.f64.exp(-7.4*t)
+            *(1.0-smooth(0.15,0.33,t))
+    }
+    if id == WOOD {
+        let p = phase*440.0
+        return 0.74*sn(p+0.27*sn(2.02*p))*std.f64.exp(-9.8*t)
+            +0.31*sn(3.97*p)*std.f64.exp(-37.0*t)+0.08*hiss*std.f64.exp(-120.0*t)
+    }
+    if id == STRING {
+        let p = phase*440.0+0.096*sn(phase*4.62)
+        let overtone = 0.26*sn(2.002*p)+0.18*sn(3.004*p)+0.105*sn(4.011*p)
+        return (0.621*sn(p)+overtone*std.f64.exp(-9.0*t))*std.f64.exp(-5.79*t)
+            +0.105*air*std.f64.exp(-119.0*t)
+    }
+    if id == ORB {
+        let p = phase*440.0+0.761*sn(phase*3.9)
+        return 0.74*sn(p+2.35*sn(2.0*p)*std.f64.exp(-16.0*t))*std.f64.exp(-6.6*t)
+            +0.21*sn(2.012*p)*std.f64.exp(-12.0*t)
+    }
+    if id == HONK {
+        // A short double-reed squawk, with a scooped attack and a nasal release.
+        let p = GTAU*(218.0*t+6.87*(1.0-std.f64.exp(-17.0*t)))+0.25*sn(phase*13.0)
+        let reed = sn(p)+0.49*sn(2.0*p)+0.56*sn(3.0*p)+0.27*sn(4.0*p)+0.15*sn(6.0*p)
+        let gate = smooth(0.0,0.024,t)*(1.0-smooth(0.082,0.209,t))
+        return (0.73*std.f64.tanh(reed*1.57)+0.08*hiss)*gate
+    }
+    if id == BELL {
+        let ring = sn(phase*1379.0)+0.39*sn(phase*1384.0)
+        return 0.51*ring*std.f64.exp(-4.9*t)
+            +(0.29*sn(phase*2782.0)+0.13*sn(phase*4182.0))*std.f64.exp(-9.38*t)
+    }
+    if id == SURF {
+        let swell = sn(GPI*t/2.7)
+        return (2.8*low+0.092*hiss)*swell*swell*(0.78+0.22*sn(phase*0.91))
+    }
+    if id == HUB {
+        let ratchet = air*0.38+0.22*sn(phase*2740.0)+0.42*sn(phase*1762.0)
+        return ratchet*std.f64.exp(-131.0*t)
+    }
+    return (0.36*hiss+0.3*air)*std.f64.exp(-15.2*t)
+}
+
+fn synthesize(id: i32) -> Vec<f32> {
+    let data: Vec<f32> = []
+    let end = duration(id)
+    let hz = AUDIO_RATE.to_f64()
+    let length = (end*hz).to_i32()
+    let prev = 0.0
+    let low = 0.0
+    let seed = 0.3157
+    for i in 0..length {
+        let t = i.to_f64()/hz
+        seed = std.f64.fract(seed*16807.0+0.016721)
+        let noise = seed*2.0-1.0
+        low += (noise-low)*0.027
+        let signal = voice_wave(id,t,noise,low,noise-prev)
+        let envelope = smooth(0.0,0.0012,t)*(1.0-smooth(end-0.012,end,t))
+        data.push(std.f64.clamp(signal*envelope,-1.0,1.0).to_f32())
+        prev = noise
+    }
+    data
+}
+
+fn prepare(mut b: Band) -> bool needs { Web } {
+    if !Web.audio_init() { return false }
+    if !b.ready {
+        for id in 0..12i32 { Web.sample(id,synthesize(id),AUDIO_RATE) }
+        b.ready = true
+    }
+    true
+}
+
+fn chime(mut b: Band) needs { Web } {
+    if b.muted || !prepare(mut b) { return }
+    let at = Web.audio_time()+0.012
+    Web.voice(BELL,at,0.961,0.167,-0.14)
+    Web.voice(BELL,at+0.112,1.063,0.126,0.07)
+    Web.voice(HONK,at+0.328,1.03,0.126,0.17)
+    Web.voice(HONK,at+0.492,1.267,0.076,0.11)
+}
+
+fn rhythm_running(mut b: Band, on: bool) needs { Web } {
+    let play = b.enabled && on
+    if b.running == play { return }
+    b.running = play
+    Web.audio_active(play)
+    b.next = 0.0
+    b.step = 0
+    b.tempo = -1
+}
+
+fn score(step: i32, at: f64, kmh: f64, dest: i32, coast: bool, subdivision: f64) needs { Web } {
+    let beat = step%16
+    let bar = (step/16)%4
+    let lift = saturate(kmh/36.0)
+    let push = smooth(0.18,4.0,kmh)
+    let drive = if coast { 0.0 } else { push }
+    let pan = if beat%4 == 0 { -0.19 } else { 0.23 }
+    if beat%8 == 0 {
+        let volume = if dest == 2 { 0.017 } else { 0.039 }
+        Web.voice(SURF,at,0.69+0.29*lift,volume,pan)
+    }
+    if kmh > 0.5 && (coast || beat%2 == 0) {
+        let level = if coast { 0.091*push } else { 0.023*push }
+        Web.voice(HUB,at,0.76+0.603*lift,level,0.21)
+        if coast && kmh > 7.0 {
+            Web.voice(HUB,at+subdivision*0.46,0.97+0.59*lift,level*0.69,-0.12)
+        }
+    }
+    if drive < 0.001 { return }
+    if beat == 0 || beat == 8 || (beat == 6 && kmh > 9.0) || (beat == 14 && bar%2 == 1) {
+        Web.voice(THUMP,at,if beat%8 == 0 {1.0} else {1.17},0.373*drive,0.0)
+    }
+    if beat == 4 || beat == 12 {
+        Web.voice(CLACK,at+0.009,if dest == 1 {0.81} else {1.0},0.184*drive,0.08)
+        if beat == 12 && lift > 0.55 { Web.voice(BRUSH,at+0.041,1.03,0.047*drive,-0.2) }
+    }
+    if beat%4 == 2 || (kmh > 12.0 && beat%2 == 0) || (kmh > 24.0 && beat%4 == 3) {
+        let strength = if beat%4 == 2 { 0.106 } else { 0.049 }
+        Web.voice(CHAIN,at,0.84+lift*0.31,strength*drive,pan)
+    }
+
+    let roots = [0.0f64,-5.0,-2.0,-7.0]
+    let bass = roots[bar.to_u64()]
+    if beat == 0 || beat == 7 || beat == 10 || (beat == 15 && bar%2 == 0) {
+        let jump = if beat == 7 { 12.0 } else if beat == 10 {7.0} else {0.0}
+        Web.voice(BASS,at,pitch(bass+jump),drive*(if beat == 0 { 0.261 } else { 0.178 }),0.0)
+    }
+    // Off-beat, pentatonic call and response. Instruments change at bar speed.
+    let keys = [0.0f64,3.0,5.0,7.0,10.0,12.0]
+    let phrase = [0u64,3,1,0, 2,3,4,2, 0,1,3,5, 4,3,1,2]
+    let note = keys[phrase[(step/4%16).to_u64()]]
+    let onset = beat == 2 || beat == 5 || beat == 10 || beat == 14
+    let sound = if dest == 0 { WOOD } else if dest == 1 { STRING } else { ORB }
+    if onset && (kmh > 7.0 || beat%8 == 2) {
+        let rate = pitch(note-5.0)
+        Web.voice(sound,at,rate,0.132*drive,-pan)
+        if dest == 2 || (beat == 14 && dest == 1) {
+            Web.voice(sound,at+subdivision*3.0,rate,0.042*drive,0.37)
+        }
+    }
+    if beat == 13 && bar == 3 && kmh > 14.0 {
+        Web.voice(HONK,at,0.891,0.067*drive,0.19)
+    }
+}
+
+// The audio thread receives a short lookahead. Missed wall-clock time is
+// skipped so waking a suspended tab never queues a backlog of old notes.
+@export("bay_tick")
+pub fn bay_tick(handle: u64, now: f64) needs { Web } {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return }
+    if a.band.running {
+        let kmh = a.state.speed*3.6
+        let bpm = tempo(kmh)
+        let part = 15.0/bpm
+        if a.band.next < now { a.band.next = now+0.012 }
+        for i in 0..5 {
+            if a.band.next > now+0.195 { break }
+            let j = a.band.step
+            score(j,a.band.next,kmh,a.destination,a.coast_on,part)
+            a.band.next += part*(if j%2 == 0 {1.094} else {0.906})
+            a.band.step = (j+1)%64
+        }
+        let display = if a.coast_on || kmh < 0.4 { 0 } else { (bpm+0.5).to_i32() }
+        if a.band.tempo != display {
+            a.band.tempo = display
+            let period = (60000.0/bpm).to_i32()
+            attr("beat","style","--beat: ${period}ms")
+            label("beat-text",if display == 0 { if kmh < 0.4 { tr(a.zh,"At rest","已停车") } else { tr(a.zh,"Coasting","滑行中") } } else { "$display BPM" })
+        }
+    }
+    let _ = std.hot.try_box_put(handle,move a)
+}

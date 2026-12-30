@@ -1,0 +1,188 @@
+{
+  "system": "Linux",
+  "viewport": [
+    1920,
+    1080
+  ],
+  "dpr": 1,
+  "seconds": 8,
+  "warmup": 3,
+  "html_bytes": 249979,
+  "gzip_bytes": 156517,
+  "sha256": "6b4477c33d1c4100c59ff5d542f81b4954f323df167eabb61d913ba35c58f8c9",
+  "runs": [
+    {
+      "time_s": 8.011,
+      "draws": 481,
+      "callbacks": 481,
+      "fps": 60.0,
+      "p95_interval_ms": 16.85,
+      "presentation_events": 478,
+      "cpu_cores": 0.89,
+      "gfx_ms_per_s": 404.6,
+      "case": "bay",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "pss_mib": 414.3,
+      "blank_mib": 325.1,
+      "requests": 1,
+      "round": 1
+    },
+    {
+      "time_s": 8.008,
+      "draws": 241,
+      "callbacks": 481,
+      "fps": 30.0,
+      "p95_interval_ms": 33.71,
+      "presentation_events": 480,
+      "cpu_cores": 0.445,
+      "gfx_ms_per_s": 179.4,
+      "case": "eco",
+      "canvas": [
+        1440,
+        810
+      ],
+      "pss_mib": 401.8,
+      "blank_mib": 327.7,
+      "requests": 1,
+      "round": 1
+    },
+    {
+      "time_s": 8.009,
+      "draws": 481,
+      "callbacks": 481,
+      "fps": 60.0,
+      "p95_interval_ms": 16.9,
+      "presentation_events": 479,
+      "cpu_cores": 0.973,
+      "gfx_ms_per_s": 413.4,
+      "case": "music",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "pss_mib": 445.7,
+      "blank_mib": 328.1,
+      "requests": 1,
+      "round": 1
+    },
+    {
+      "time_s": 8.004,
+      "draws": 481,
+      "callbacks": 480,
+      "fps": 60.0,
+      "p95_interval_ms": 16.91,
+      "presentation_events": 478,
+      "cpu_cores": 0.932,
+      "gfx_ms_per_s": 388.6,
+      "case": "music",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "pss_mib": 448.1,
+      "blank_mib": 330.5,
+      "requests": 1,
+      "round": 2
+    },
+    {
+      "time_s": 8.008,
+      "draws": 240,
+      "callbacks": 480,
+      "fps": 30.0,
+      "p95_interval_ms": 33.96,
+      "presentation_events": 480,
+      "cpu_cores": 0.44,
+      "gfx_ms_per_s": 178.6,
+      "case": "eco",
+      "canvas": [
+        1440,
+        810
+      ],
+      "pss_mib": 393.7,
+      "blank_mib": 329.0,
+      "requests": 1,
+      "round": 2
+    },
+    {
+      "time_s": 8.009,
+      "draws": 482,
+      "callbacks": 482,
+      "fps": 60.0,
+      "p95_interval_ms": 17.42,
+      "presentation_events": 479,
+      "cpu_cores": 0.981,
+      "gfx_ms_per_s": 414.7,
+      "case": "bay",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "pss_mib": 432.5,
+      "blank_mib": 327.1,
+      "requests": 1,
+      "round": 2
+    },
+    {
+      "time_s": 8.008,
+      "draws": 481,
+      "callbacks": 481,
+      "fps": 60.0,
+      "p95_interval_ms": 18.46,
+      "presentation_events": 478,
+      "cpu_cores": 1.068,
+      "gfx_ms_per_s": 425.7,
+      "case": "bay",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "pss_mib": 424.8,
+      "blank_mib": 330.8,
+      "requests": 1,
+      "round": 3
+    },
+    {
+      "time_s": 8.008,
+      "draws": 240,
+      "callbacks": 481,
+      "fps": 30.0,
+      "p95_interval_ms": 34.38,
+      "presentation_events": 481,
+      "cpu_cores": 0.455,
+      "gfx_ms_per_s": 179.4,
+      "case": "eco",
+      "canvas": [
+        1440,
+        810
+      ],
+      "pss_mib": 398.2,
+      "blank_mib": 329.0,
+      "requests": 1,
+      "round": 3
+    },
+    {
+      "time_s": 8.008,
+      "draws": 481,
+      "callbacks": 481,
+      "fps": 60.0,
+      "p95_interval_ms": 17.94,
+      "presentation_events": 477,
+      "cpu_cores": 1.13,
+      "gfx_ms_per_s": 423.3,
+      "case": "music",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "pss_mib": 454.2,
+      "blank_mib": 328.0,
+      "requests": 1,
+      "round": 3
+    }
+  ],
+  "chromium": "159.0.8154.6",
+  "renderer": "ANGLE (AMD, Vulkan 1.4.318 (AMD Radeon 890M (RADV GFX1150) (0x0000150E)), radv-25.2.8)"
+}

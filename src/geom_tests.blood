@@ -1,0 +1,29 @@
+namespace breezy
+
+test "vector and transform basis stay finite" {
+    let a = p(1.0, 2.0, 3.0)
+    let b = p(-2.0, 0.0, 1.0)
+    let c = cross3(a, b)
+    assert c.x == 2.0 && c.y == -7.0 && c.z == 4.0
+    assert length3(norm3(a))>0.999 && length3(norm3(a))<1.001
+    let v = rotated(spin(0.0, 0.0, GPI*0.5), p(1.0, 0.0, 0.0))
+    assert std.f64.abs(v.x)<0.0000001 && std.f64.abs(v.y-1.0)<0.0000001
+}
+
+test "all mesh constructors emit aligned indexed data" {
+    let g = geo()
+    tri(mut g, p(0.0, 0.0, 0.0), p(1.0, 0.0, 0.0), p(0.0, 1.0, 0.0), 0xffffffu32, 0.2)
+    quad(mut g, p(0.0, 0.0, 0.0), p(1.0, 0.0, 0.0), p(1.0, 1.0, 0.0), p(0.0, 1.0, 0.0), 0xffffffu32, 0.2)
+    ball(mut g, p(0.0, 0.0, 0.0), p(1.0, 2.0, 1.0), 0xffffffu32, 0.2, flat(), 16)
+    block(mut g, p(0.0, 0.0, 0.0), p(1.0, 1.0, 1.0), 0xffffffu32, 0.2, flat())
+    rod(mut g, p(0.0, 0.0, 0.0), p(0.0, 1.0, 0.0), 0.2, 0.1, 0xffffffu32, 0.2, 12)
+    ring(mut g, p(0.0, 0.0, 0.0), 1.0, 0.1, 0xffffffu32, 0.2, 24, 8, 0.0, GTAU, flat())
+    let profile = [station(0.0, 0.0, 0.0, 0.02, 0.02), station(0.5, 0.2, 0.0, 0.3, 0.2), station(1.0, 0.0, 0.0, 0.02, 0.02)]
+    stroke(mut g, profile, 0xffffffu32, 0.2, 12, 3)
+    loft(mut g, profile, 0xffffffu32, 0.2, 16, 3, 0)
+    assert g.verts.len()%10u64 == 0u64
+    assert g.indices.len()%3u64 == 0u64
+    assert vert_count(g)>300u32
+    for index in g.indices { assert index<vert_count(g) }
+    for value in g.verts { assert std.f32.is_finite(value) }
+}

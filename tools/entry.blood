@@ -1,0 +1,12 @@
+namespace breezy
+
+// Both players load the selected scene's GLSL on startup and on WebGL recovery.
+@export("bay_init")
+pub fn bay_init(w: i32, h: i32, dpi: f64, reduced: bool) -> u64 needs { GL, Web } {
+    app_init(w,h,dpi,reduced,scene_shaders())
+}
+
+@export("bay_restore")
+pub fn bay_restore(handle: u64) -> bool needs { GL } {
+    app_restore(handle,scene_shaders())
+}

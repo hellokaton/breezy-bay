@@ -1,0 +1,29 @@
+namespace breezy
+
+fn wrap(angle: f64) -> f64 {
+    angle - std.f64.TAU * std.f64.floor(angle / std.f64.TAU)
+}
+
+fn periodic(time: f64, period: f64) -> f64 {
+    time - period * std.f64.floor(time / period)
+}
+
+fn smooth_unit(x: f64) -> f64 {
+    let t = std.f64.clamp(x, 0.0, 1.0)
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn pulse(time: f64, center: f64, width: f64) -> f64 {
+    smooth_unit(1.0 - std.f64.abs(time - center) / width)
+}
+
+fn pixel_scale(eco: bool) -> f64 { if eco { 0.75 } else { 1.0 } }
+
+// Keep the next deadline on the same clock across 60, 90 and 120 Hz displays.
+// Missed frames are skipped instead of being drawn back to back after a stall.
+fn next_frame(eco: bool, deadline: f64, now: f64) -> f64 {
+    if !eco { return 0.0 }
+    let period = 1000.0/30.0
+    let base = if deadline <= 0.0 || now-deadline > period { now } else { deadline }
+    base+period
+}

@@ -1,0 +1,129 @@
+namespace breezy
+
+// Column-major affine frames. Geometry is measured in metres, Y up, +X forward.
+@derive(Copy)
+struct Transform {
+    basis: R3
+    origin: P
+}
+
+fn dot3(a: P, b: P) -> f64 { a.x*b.x + a.y*b.y + a.z*b.z }
+fn saturate(x: f64) -> f64 { std.f64.clamp(x, 0.0, 1.0) }
+fn mix1(a: f64, b: f64, t: f64) -> f64 { a + (b-a)*t }
+fn smooth(a: f64, b: f64, x: f64) -> f64 { smooth_unit((x-a)/(b-a)) }
+fn xform(v: P, r: R3) -> Transform { Transform { basis: r, origin: v } }
+fn translation(x: f64, y: f64, z: f64) -> Transform { xform(p(x,y,z),flat()) }
+fn rotation(x: f64, y: f64, z: f64) -> Transform { xform(p(0.0,0.0,0.0), spin(x,y,z)) }
+
+fn world_point(m: Transform, v: P) -> P { plus(m.origin,rotated(m.basis,v)) }
+
+fn compose(a: Transform, b: Transform) -> Transform {
+    let r = a.basis
+    xform(world_point(a,b.origin), R3 {
+        a: rotated(r,b.basis.a)
+        b: rotated(r,b.basis.b)
+        c: rotated(r,b.basis.c)
+    })
+}
+
+fn turn_at(pivot: P, r: R3) -> Transform {
+    xform(minus(pivot,rotated(r,pivot)),r)
+}
+
+fn scaled(m: Transform, x: f64, y: f64, z: f64) -> Transform {
+    xform(m.origin, R3 {
+        a: times(m.basis.a,x)
+        b: times(m.basis.b,y)
+        c: times(m.basis.c,z)
+    })
+}
+
+fn size3(m: Transform, s: f64) -> Transform { scaled(m,s,s,s) }
+
+fn bone(a: P, b: P, rest: f64) -> Transform {
+    let d = minus(b,a)
+    let up = norm3(d)
+    let right = norm3(cross3(up,p(0.0,0.0,1.0)))
+    xform(a, R3 { a: right, b: times(d,1.0/rest), c: cross3(right,up) })
+}
+
+fn packed(m: Transform) -> [f32; 16] {
+    let r = m.basis
+    [r.a.x.to_f32(), r.a.y.to_f32(), r.a.z.to_f32(), 0.0,
+     r.b.x.to_f32(), r.b.y.to_f32(), r.b.z.to_f32(), 0.0,
+     r.c.x.to_f32(), r.c.y.to_f32(), r.c.z.to_f32(), 0.0,
+     m.origin.x.to_f32(),m.origin.y.to_f32(),m.origin.z.to_f32(),1.0]
+}
+
+@derive(Copy)
+struct Shot {
+    yaw: f64
+    pitch: f64
+    x: f64
+    y: f64
+    zoom: f64
+}
+
+fn shot(yaw: f64, pitch: f64, x: f64, y: f64, zoom: f64) -> Shot {
+    Shot { yaw, pitch, x, y, zoom }
+}
+
+fn shot_mix(a: Shot, b: Shot, t: f64) -> Shot {
+    shot(a.yaw+(wrap(b.yaw-a.yaw+GPI)-GPI)*t, mix1(a.pitch,b.pitch,t),
+         mix1(a.x,b.x,t),mix1(a.y,b.y,t),mix1(a.zoom,b.zoom,t))
+}
+
+@derive(Copy)
+struct Screen {
+    width: i32
+    height: i32
+    px: i32
+    py: i32
+    aspect: f64
+    framing: f64
+    compact: f64
+    short: f64
+}
+
+fn screen(w: i32, h: i32, dpi: f64, quality: f64) -> Screen {
+    let x = std.f64.max(1.0,w.to_f64())
+    let y = std.f64.max(1.0,h.to_f64())
+    let short = saturate((595.0-y)/237.0)
+    let aspect = x/y
+    let budget = std.f64.sqrt(3600000.0/(x*y))
+    let ratio = std.f64.min(std.f64.min(dpi,2.0),budget)*quality
+    Screen {
+        width:w, height:h, px:(x*ratio+0.5).to_i32(), py:(y*ratio+0.5).to_i32(), aspect
+        framing:std.f64.max(4.87+0.58*short,4.00/aspect)
+        compact:saturate((1.13-aspect)*1.49), short
+    }
+}
+
+fn framing(s: Screen, mode: i32) -> Shot {
+    let portrait = s.compact
+    let phone = saturate((0.79-s.aspect)*3.0)
+    let y = 1.538 - 0.064*s.short - 0.08*portrait + 0.395*phone
+    let height = s.framing
+    match mode {
+        1 => shot(0.025,0.08,0.0,y,1.009)
+        2 => shot(0.475,0.062,0.274+0.138*phone,2.512-0.247*phone,
+            std.f64.min(height/(2.67+0.27*s.short),height*s.aspect/(3.416-0.835*phone)))
+        3 => shot(0.154,0.155,-0.078,0.747+0.103*phone,
+            std.f64.min(height/(2.32+0.369*s.short),height*s.aspect/(2.568-0.576*phone)))
+        4 => shot(-0.978,0.22,0.02,1.439,0.943)
+        5 => shot(0.79,0.582,0.0,1.464,0.972)
+        _ => shot(0.227+0.022*portrait,0.117+0.043*portrait+0.022*phone,0.0,y,1.0)
+    }
+}
+
+@derive(Copy)
+struct Camera { eye: P, aim: P, right: P, up: P, extent: f64, ratio: f64 }
+
+fn orbit(s: Screen, q: Shot) -> Camera {
+    let back = p(sn(q.yaw)*cs(q.pitch), sn(q.pitch), cs(q.yaw)*cs(q.pitch))
+    let right = p(cs(q.yaw),0.0,-sn(q.yaw))
+    let extent = 0.303
+    let distance = s.framing/(extent*2.0*q.zoom)
+    let eye = plus(p(q.x,q.y,0.0),times(back,distance))
+    Camera { eye, aim:times(back,-1.0), right, up:cross3(back,right), extent, ratio:s.aspect }
+}

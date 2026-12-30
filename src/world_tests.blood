@@ -1,0 +1,77 @@
+namespace breezy
+
+test "tyres stay tangent at every bend radius" {
+    for i in 0..101 {
+        let radius = planetary_radius(i.to_f64()/100.0)
+        let dy = centre_drop(radius)+WHEEL_RADIUS
+        let distance = std.f64.sqrt(1.0+dy*dy)
+        assert std.f64.abs(distance-radius-WHEEL_RADIUS) < 0.000000001
+    }
+}
+
+test "the scarf starts on the knot and streams behind the rider" {
+    let start = bird_scarf_point(0,0.5,0.0)
+    let tip = bird_scarf_point(0,0.5,1.0)
+    assert length3(start) < 0.1
+    assert tip.x < -1.15
+    assert std.f64.abs(tip.y) < 0.36
+}
+
+test "the tyre has eighty longitudinal segments and a constant outer radius" {
+    let g = geo()
+    ring(mut g,p(0.0,0.0,0.0),0.498,0.052,0x172839u32,0.055,80,16,0.0,GTAU,flat())
+    assert vert_count(g) == 1296u32
+    for i in 0u64..81u64 {
+        let j = i*160u64
+        let x = g.verts[j].to_f64()
+        let y = g.verts[j+1u64].to_f64()
+        assert std.f64.abs(std.f64.sqrt(x*x+y*y)-WHEEL_RADIUS) < 0.000001
+    }
+}
+
+test "the skyline and snow cap close cleanly across the origin" {
+    for layer in 0u64..3u64 {
+        assert length3(minus(terrain_point(layer,0,1.0),terrain_point(layer,288,1.0))) < 0.000001
+    }
+    for row in 0..6i64 { assert length3(minus(ridge(0,row),ridge(136,row))) < 0.000001 }
+}
+
+test "a moving petal maps to one shader instance" {
+    let petals = falling_petals()
+    assert vert_count(petals) == 40u32*130u32
+    for i in 0u64..(petals.indices.len()/3u64) {
+        let j = i*3u64
+        let seed = petals.indices[j]/40u32
+        assert petals.indices[j+1u64]/40u32 == seed
+        assert petals.indices[j+2u64]/40u32 == seed
+    }
+}
+
+test "the tour starts and ends on the same postcard" {
+    let s = screen(390,844,2.0,1.0)
+    let a = tour_shot(s,0.0)
+    let b = tour_shot(s,22.0)
+    assert std.f64.abs(a.yaw-b.yaw)+std.f64.abs(a.zoom-b.zoom) < 0.000001
+    assert tour_wire(4.5) == 1.0 && tour_light(12.0) == 2.0
+    assert tour_route(15.0) == 1.0 && tour_space(18.0) == 1.0
+    assert tour_wire(22.0)+tour_light(22.0)+tour_route(22.0)+tour_space(22.0) == 0.0
+}
+
+test "eco draws thirty times per second without changing framing" {
+    for hz in [60.0f64,90.0,120.0,144.0] {
+        let due = 0.0
+        let draws = 0i32
+        for i in 0..hz.to_i32() {
+            let now = 1000.0*i.to_f64()/hz
+            if now+1.0 >= due {
+                draws += 1
+                due = next_frame(true,due,now)
+            }
+        }
+        assert draws == 30
+    }
+    let full = screen(1280,720,1.0,pixel_scale(false))
+    let eco = screen(1280,720,1.0,pixel_scale(true))
+    assert eco.px == 960 && eco.py == 540 && eco.framing == full.framing
+    assert next_frame(true,22.0,6500.0) > 6533.0
+}

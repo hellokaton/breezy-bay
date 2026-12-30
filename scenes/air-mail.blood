@@ -1,0 +1,241 @@
+// Air Mail
+namespace breezy
+
+// A mail plane. The propeller turns about X, the wings span Z.
+// Keep the rig in local coordinates so it also works as an exploded view.
+const VERMILION: u32 = 0xf03821
+const PAINT: u32 = 0xff5024
+const INK: u32 = 0x172838
+const MILK: u32 = 0xfff4cf
+const BRASS: u32 = 0xffb32b
+const METAL: u32 = 0xb5ccd4
+const LEATHER: u32 = 0x863a24
+
+struct Artwork {
+    hull: Mesh
+    engine: Mesh
+    wing: Mesh
+    prop: Mesh
+    gear: Mesh
+    poles: Mesh
+    tail: Mesh
+    cloud: Mesh
+}
+
+fn disk_x(mut g: Geo, x: f64, len: f64, r: f64, tint: u32) {
+    rod(mut g,p(x,0.0,0.0),p(x+len,0.0,0.0),r,r,tint,0.51,48)
+}
+
+fn rivets(mut g: Geo, x: f64, r: f64, color: u32) {
+    for i in 0..24i32 {
+        let a = i.to_f64()*GTAU/24.0
+        ball(mut g,p(x,cs(a)*r,sn(a)*r),p(0.012,0.012,0.012),color,0.61,flat(),8)
+    }
+}
+
+fn hull_mesh() -> Geo {
+    let g = geo()
+    let profile = [
+        station(-1.84,0.138,0.0,0.009,0.009), station(-1.72,0.120,0.0,0.095,0.067),
+        station(-1.32,0.097,0.0,0.155,0.117), station(-0.68,0.057,0.0,0.269,0.254),
+        station(-0.10,0.012,0.0,0.384,0.362), station(0.38,0.0,0.0,0.404,0.409),
+        station(0.92,0.0,0.0,0.358,0.346), station(0.97,0.0,0.0,0.305,0.302)
+    ]
+    loft(mut g,profile,VERMILION,0.39,48,5,0)
+    for side in [-1.0f64,1.0] {
+        // A tapered cream stripe follows the loft, with a small paper envelope.
+        let stripe = [station(-1.71,0.125,side*0.066,0.004,0.004),
+                      station(-1.32,0.113,side*0.119,0.013,0.008),
+                      station(-0.68,0.084,side*0.257,0.022,0.011),
+                      station(-0.10,0.049,side*0.366,0.036,0.014),
+                      station(0.38,0.029,side*0.412,0.047,0.015),
+                      station(0.84,0.016,side*0.375,0.047,0.019)]
+        loft(mut g,stripe,MILK,0.25,14,8,0)
+        let badge = xform(p(-0.69,0.091,side*0.268),spin(0.0,-0.22*side,-0.038))
+        block(mut g,badge.origin,p(0.283,0.184,0.027),MILK,0.26,badge.basis)
+        for flip in [-1.0f64,1.0] {
+            rod(mut g,world_point(badge,p(flip*0.128,0.081,side*0.015)),
+                world_point(badge,p(0.0,-0.017,side*0.015)),0.007,0.007,VERMILION,0.24,8)
+        }
+        let pipe = [station(0.85,-0.16,side*0.34,0.049,0.049),
+                    station(0.72,-0.184,side*0.427,0.046,0.046),
+                    station(0.53,-0.216,side*0.429,0.035,0.035)]
+        stroke(mut g,pipe,INK,0.55,12,4)
+    }
+    // Open cockpit, rolled leather rim, seat and a pale curved windscreen.
+    ball(mut g,p(-0.26,0.347,0.0),p(0.37,0.064,0.258),LEATHER,0.2,spin(0.0,0.0,0.12),32)
+    ball(mut g,p(-0.26,0.372,0.0),p(0.331,0.056,0.216),INK,0.15,spin(0.0,0.0,0.12),32)
+    ball(mut g,p(-0.496,0.438,0.0),p(0.071,0.129,0.186),LEATHER,0.16,spin(0.0,0.0,0.2),20)
+    ball(mut g,p(0.037,0.435,0.0),p(0.077,0.161,0.227),0x7fd7e2u32,0.62,spin(0.0,0.0,0.23),24)
+    ball(mut g,p(0.067,0.519,0.078),p(0.011,0.025,0.073),0xe3fffau32,0.82,spin(0.0,0.27,0.23),16)
+    // A radio mast and a tensioned wire running back to the rudder.
+    rod(mut g,p(-0.737,0.297,0.0),p(-0.77,0.514,0.0),0.013,0.008,INK,0.22,10)
+    rod(mut g,p(-0.77,0.514,0.0),p(-1.567,0.734,0.0),0.003,0.003,INK,0.18,8)
+    g
+}
+
+fn nose_mesh() -> Geo {
+    let g = geo()
+    disk_x(mut g,0.785,0.106,0.398,MILK)
+    disk_x(mut g,0.89,0.052,0.413,INK)
+    disk_x(mut g,0.932,0.266,0.429,BRASS)
+    disk_x(mut g,1.191,0.034,0.426,0xffd369u32)
+    disk_x(mut g,1.219,0.009,0.394,INK)
+    disk_x(mut g,1.227,0.058,0.125,METAL)
+    rivets(mut g,0.985,0.428,0xf9e19bu32)
+    ring(mut g,p(1.216,0.0,0.0),0.393,0.026,BRASS,0.57,64,12,0.0,GTAU,spin(0.0,GPI*0.5,0.0))
+    for i in 0..9i32 {
+        let a = GTAU*i.to_f64()/9.0
+        let dir = p(0.0,cs(a),sn(a))
+        let center = p(1.232,0.0,0.0)
+        rod(mut g,plus(center,times(dir,0.1)),plus(center,times(dir,0.326)),0.057,0.072,0x485960u32,0.37,10)
+        for j in 0..4i32 {
+            let pos = plus(center,times(dir,0.193+j.to_f64()*0.036))
+            rod(mut g,pos,plus(pos,times(dir,0.014)),0.073,0.074,METAL,0.49,10)
+        }
+    }
+    g
+}
+
+fn wing_mesh() -> Geo {
+    let g = geo()
+    let wing = [
+        station(-0.04,0.027,-2.44,0.012,0.010),station(-0.035,0.025,-2.39,0.269,0.042),
+        station(0.0,0.018,-2.20,0.437,0.062),station(0.0,0.0,-1.82,0.469,0.069),
+        station(0.0,0.0,0.0,0.475,0.078),station(0.0,0.0,1.82,0.469,0.069),
+        station(0.0,0.018,2.2,0.437,0.062),station(-0.035,0.025,2.39,0.269,0.042),
+        station(-0.04,0.027,2.44,0.012,0.01)]
+    loft(mut g,wing,PAINT,0.36,36,5,2)
+    for side in [-1.0f64,1.0] {
+        // The cream wing bands wrap around the aerofoil.
+        for stripe in 0..2i32 {
+            let z = 1.77+stripe.to_f64()*0.218
+            let band = [station(0.0,0.003,(z-0.060)*side,0.474,0.073),
+                        station(0.0,0.007,(z+0.060)*side,0.476,0.074)]
+            loft(mut g,band,MILK,0.24,36,3,2)
+        }
+        for i in 0..7i32 {
+            let z = (0.37+i.to_f64()*0.188)*side
+            let rib = [station(0.0,0.001,z,0.475,0.077),station(0.0,0.001,z+0.007,0.476,0.077)]
+            loft(mut g,rib,0xff6433u32,0.36,32,1,2)
+        }
+        rod(mut g,p(-0.319,0.055,side*1.015),p(-0.319,0.058,side*2.294),0.006,0.006,0x99351eu32,0.21,8)
+        ball(mut g,p(-0.012,0.041,side*2.414),p(0.082,0.041,0.043),BRASS,0.44,flat(),12)
+    }
+    g
+}
+
+fn tail_mesh() -> Geo {
+    let g = geo()
+    ball(mut g,p(-1.508,0.149,0.0),p(0.427,0.048,0.824),PAINT,0.25,flat(),28)
+    ball(mut g,p(-1.54,0.337,0.0),p(0.342,0.489,0.054),VERMILION,0.32,spin(0.0,0.0,0.267),32)
+    for side in [-1.0f64,1.0] {
+        let d = p(-1.571,0.515,0.043*side)
+        rod(mut g,d,plus(d,p(0.0,0.0,side*0.018)),0.164,0.164,MILK,0.24,32)
+        rod(mut g,plus(d,p(0.0,0.0,side*0.017)),plus(d,p(0.0,0.0,side*0.021)),0.113,0.113,INK,0.22,32)
+        rod(mut g,plus(d,p(0.0,0.0,side*0.02)),plus(d,p(0.0,0.0,side*0.023)),0.064,0.064,BRASS,0.22,28)
+    }
+    g
+}
+
+fn prop_mesh() -> Geo {
+    let g = geo()
+    for side in [-1.0f64,1.0] {
+        let blade = [station(0.0,0.056*side,0.0,0.026,0.038),station(0.0,0.35*side,0.012*side,0.075,0.033),
+                     station(0.0,0.72*side,0.033*side,0.118,0.031),station(0.0,0.915*side,0.032*side,0.079,0.025),
+                     station(0.0,0.974*side,0.021*side,0.003,0.002)]
+        loft(mut g,blade,INK,0.38,20,5,1)
+        let band = [station(0.0,0.80*side,0.033*side,0.116,0.036),
+                    station(0.0,0.856*side,0.033*side,0.102,0.035)]
+        loft(mut g,band,BRASS,0.3,20,4,1)
+    }
+    ball(mut g,p(0.064,0.0,0.0),p(0.214,0.137,0.137),VERMILION,0.56,flat(),32)
+    disk_x(mut g,0.027,0.035,0.139,MILK)
+    g
+}
+
+fn gear_mesh() -> Geo {
+    let g = geo()
+    for side in [-1.0f64,1.0] {
+        let joint = p(0.43,-0.817,0.382*side)
+        for x in [-0.258f64,0.638] {
+            rod(mut g,p(x,-0.274,0.168*side),joint,0.035,0.043,INK,0.36,12)
+        }
+        let hub = p(0.43,-0.817,0.459*side)
+        ring(mut g,hub,0.163,0.071,0x202733u32,0.12,48,16,0.0,GTAU,flat())
+        rod(mut g,minus(hub,p(0.0,0.0,0.055)),plus(hub,p(0.0,0.0,0.055)),0.137,0.137,METAL,0.31,28)
+        ball(mut g,plus(hub,p(0.0,0.0,0.055*side)),p(0.096,0.096,0.036),VERMILION,0.31,flat(),16)
+    }
+    rod(mut g,p(0.43,-0.817,-0.49),p(0.43,-0.817,0.49),0.032,0.032,INK,0.3,12)
+    g
+}
+
+fn pole_mesh() -> Geo {
+    let g = geo()
+    for side in [-1.0f64,1.0] {
+        for x in [-0.155f64,0.46] {
+            let top = p(x+0.19,0.784,side*1.54)
+            let foot = p(x,-0.301,side*1.29)
+            rod(mut g,foot,top,0.027,0.029,INK,0.4,12)
+            rod(mut g,p(x,0.255,side*0.157),p(x+0.178,0.781,side*0.58),0.024,0.023,INK,0.4,12)
+            rod(mut g,p(x+0.086,-0.309,side*0.259),top,0.007,0.007,METAL,0.3,8)
+            rod(mut g,foot,p(x+0.187,0.774,side*0.604),0.007,0.007,METAL,0.3,8)
+        }
+    }
+    g
+}
+
+fn puff() -> Geo {
+    let g = geo()
+    ball(mut g,p(0.0,0.0,0.0),p(1.42,0.32,0.7),MILK,0.03,flat(),18)
+    ball(mut g,p(-0.21,0.28,0.0),p(0.55,0.57,0.53),MILK,0.03,flat(),18)
+    ball(mut g,p(0.44,0.18,0.0),p(0.53,0.41,0.53),MILK,0.03,flat(),18)
+    ball(mut g,p(-0.862,0.132,0.0),p(0.441,0.306,0.384),MILK,0.03,flat(),16)
+    g
+}
+
+fn sculpt() -> Artwork needs { GL } {
+    Artwork {
+        hull:upload(hull_mesh(),true), wing:upload(wing_mesh(),true)
+        engine:upload(nose_mesh(),true), prop:upload(prop_mesh(),true)
+        gear:upload(gear_mesh(),true), poles:upload(pole_mesh(),true)
+        tail:upload(tail_mesh(),true), cloud:upload(puff(),false)
+    }
+}
+
+fn action_title(zh: bool, expanded: bool) -> str {
+    if expanded { tr(zh,"Assemble","组装") } else { tr(zh,"Take apart","拆开看") }
+}
+
+fn lens(view: Screen, split: f64) -> Shot {
+    let zoom = (1.29-0.45*view.compact)/(1.0+0.39*split)
+    shot(0.72-0.18*split,0.39-0.13*split,0.0,1.47,zoom)
+}
+
+fn pose(mut parts: Vec<Instance>, art: Artwork, t: f64, split: f64) {
+    let plane = xform(p(0.0,1.51+0.098*sn(t*1.72),0.0),
+                      spin(-0.147+0.173*sn(t*0.94),0.061*sn(t*0.55),0.088+0.044*cs(t*1.72)))
+    place(mut parts,art.hull,plane,0,true)
+    place(mut parts,art.engine,compose(plane,translation(0.46*split,0.0,0.0)),0,true)
+    place(mut parts,art.tail,compose(plane,translation(-0.86*split,0.27*split,0.0)),0,true)
+    place(mut parts,art.wing,compose(plane,translation(0.356,0.78+0.74*split,0.0)),0,true)
+    place(mut parts,art.wing,compose(plane,translation(0.12,-0.30-0.44*split,0.0)),0,true)
+    place(mut parts,art.poles,compose(plane,translation(-0.26*split,0.0,0.0)),0,true)
+    place(mut parts,art.gear,compose(plane,translation(0.0,-0.92*split,0.0)),0,true)
+    let prop = xform(p(1.366+1.03*split,0.0,0.0),spin(t*15.107+0.54,0.0,0.0))
+    place(mut parts,art.prop,compose(plane,prop),0,true)
+    for i in 0..16i32 {
+        let v = i.to_f64()
+        let x = 16.0-periodic(t*(0.77+0.27*sn(v*18.4))+v*11.371+6.0,32.0)
+        let y = 1.02+sn(v*31.83)*3.7
+        let z = -8.8+cs(v*13.2)*3.7
+        place(mut parts,art.cloud,size3(translation(x,y,z),1.06+0.52*sn(v*4.04)),6,false)
+    }
+}
+
+test "airframe and propeller have valid triangle indices" {
+    for mesh in [hull_mesh(),prop_mesh(),wing_mesh()] {
+        assert mesh.indices.len()%3u64 == 0u64
+        for idx in mesh.indices { assert idx < vert_count(mesh) }
+    }
+}

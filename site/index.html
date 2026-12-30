@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" data-status="loading">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#348fd4">
+  <title data-zh="Breezy Bay · 鹈鹕骑行">Breezy Bay · A pelican on a bicycle</title>
+  <meta name="description" content="Ride the coast with a very determined pelican. Peek at the wireframe, ride under cherry blossoms, then build your own route. Made in Blood and WebGL 2 by Katon.">
+  <link rel="canonical" href="https://breezy.hellokaton.me/">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%232888c5'/%3E%3Cpath d='M10 53Q8 39 13 18Q22 3 39 13Q47 20 44 34L34 48V56Z' fill='%23fff9e8'/%3E%3Cpath d='M31 25L60 29Q45 49 31 35Z' fill='%23ffac29'/%3E%3Cpath d='M30 30L58 31' stroke='%23764128' stroke-width='2'/%3E%3Ccircle cx='29' cy='20' r='4' fill='%2316293f'/%3E%3Cpath d='M8 48L38 51' stroke='%23ec432e' stroke-width='7'/%3E%3C/svg%3E">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Breezy Bay · A pelican on a bicycle">
+  <meta property="og:description" content="Ring the bell. Chase the sunset. Turn the whole ride into wireframe.">
+  <meta property="og:url" content="https://breezy.hellokaton.me/">
+  <meta property="og:image" content="https://breezy.hellokaton.me/social.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A pelican in a red scarf cycles along a sunny blue bay, with part of the scene in wireframe.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://breezy.hellokaton.me/social.jpg">
+  <style>{{CSS}}</style>
+</head>
+<body>
+<main id="stage" data-zh-label="Breezy Bay，互动骑行" aria-label="Breezy Bay, an interactive 3D ride">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.1"/><path d="M12 2v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9 6.5 6.5M17.5 17.5l1.6 1.6M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/><path d="M17.3 3.6v5.2m-2.6-2.6h5.2"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M4 4l5.2 5.2m5.6 0L20 4m-5.2 10.8L20 20M4 20l5.2-5.2"/></symbol>
+  <symbol id="i-small" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5M4 4l5 5m6 0 5-5m-5 11 5 5M4 20l5-5"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><rect x="5.5" y="3.5" width="4.6" height="17" rx="1.6"/><rect x="13.9" y="3.5" width="4.6" height="17" rx="1.6"/></g></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6.8 4.8a1 1 0 0 1 1.5-.9l12 7.2a1 1 0 0 1 0 1.8l-12 7.2a1 1 0 0 1-1.5-.9Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-coast" viewBox="0 0 24 24"><path d="m3 21 12-12M6.3 17.7C5.4 12.2 8.2 7.3 13.4 4.6 16 3.2 18.7 3 21 3c-.3 3.1-.9 6.3-2.4 9l-4.9.9 2.1 1.9c-2.8 2.6-6 3.1-9.5 2.9Z"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><rect x="2.6" y="6.3" width="13.4" height="11.5" rx="2.6"/><path d="m16 10 4.3-2.8a.7.7 0 0 1 1.1.6v8.4a.7.7 0 0 1-1.1.6L16 14Z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M4.1 17.5H20c-1.7-2.2-2.1-3-2.1-7.1a5.9 5.9 0 0 0-11.8 0c0 4.1-.5 5-2 7.1ZM10 20.1a2.3 2.3 0 0 0 4 0M12 4.5V2.3"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6.5 9.25 5.5 5.5 5.5-5.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.6 4.6L19 7.2"/></symbol>
+  <symbol id="i-orbit" viewBox="0 0 24 24"><path d="M3.5 9.7C1.4 12.9 5.4 16 11.9 16s10.8-3.2 8-6.6C17.5 6.2 10 5.8 6 7.8M4.7 4.2 4.1 9l4.6.8"/><circle cx="12.2" cy="11.5" r="1.65" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-sunset" viewBox="0 0 24 24"><path d="M3 17h18m-14 4h10M6.6 13a5.4 5.4 0 0 1 10.8 0M12 2v3M2 12h1.8M20 12h2M4 5l2 2M20 5l-2 2"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5ZM3 7l9 5 9-5m-9 5v10M3 17l9-15 9 15"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m6 7-5 5 5 5m12-10 5 5-5 5M15 3 9 21"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="13" rx="2"/><path d="M15 5V4a1.5 1.5 0 0 0-1.5-1.5h-9A1.5 1.5 0 0 0 3 4v10a1.5 1.5 0 0 0 1.5 1.5H5"/></symbol>
+    <symbol id="i-mountain" viewBox="0 0 32 26">
+      <circle cx="23.2" cy="8.3" r="6.2" fill="#f45a3f"/>
+      <path d="M1 24 13 6h4l14 18Z" fill="#246a97"/><path d="m7.6 14 5.4-8h4l6.1 8-5.5-2.6-2.5 3.4-2.3-3.3Z" fill="#fff"/><path d="m1 24 14-5.8L31 24Z" fill="#70aa98"/>
+    </symbol>
+    <symbol id="i-planet" viewBox="0 0 32 26">
+      <g transform="rotate(-24 16 13)">
+        <circle cx="16" cy="13" r="10" fill="#7657b2"/><path d="M7 9Q17 6 26 12Q21 1 13 3Q9 4 7 9" fill="#ae90ef"/>
+        <path fill="none" stroke="#ffa347" stroke-width="2.7" d="M6 10C-13 19 45 20 26 10"/>
+      </g>
+    </symbol>
+    <symbol id="i-bay" viewBox="0 0 32 26"><circle cx="24" cy="7" r="5" fill="#ffae36"/><path fill="#eb4d35" d="M9 6 15 1l6 5Zm1 1h10l2 15H8Z"/><path fill="#fff" d="M10 8h10l.5 4h-11ZM9 16h12l.5 4h-13Z"/><path fill="#2978a5" d="M0 21q4-3 8 0t8 0 8 0 8 0v4H0Z"/></symbol>
+  </svg>
+  <canvas id="bay" data-zh-label="鹈鹕沿海骑行。拖动旋转，滚轮或双指缩放，双击回正，空格暂停。" tabindex="0" aria-label="A pelican cycles by the sea. Drag to orbit, scroll or pinch to zoom, double click to reset. Space pauses the ride."></canvas>
+  <h1 id="brand"><span>Breezy Bay</span>
+    <svg viewBox="0 0 200 20" aria-hidden="true"><path d="M2 15Q67 2 116 5C145 5 161 4 196 5Q189 9 171 10C116 10 49 10 5 18Z" fill="#ff5238"/><path d="M7 17Q65 7 108 8C69 9 28 15 7 17" fill="#ffb26b"/></svg>
+  </h1>
+  <nav id="tools" data-zh-label="场景" class="hud" aria-label="Scene">
+    <button class="pill" id="beat" data-action="15" aria-pressed="false" aria-label="Play the cycling beat">
+      <svg class="mute" viewBox="0 0 24 24"><path d="M11 4 5.5 9H2.8v6h2.7l5.5 5V4ZM16 9l6 6m0-6-6 6"/></svg>
+      <span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span id="beat-text">Sound off</span>
+    </button>
+    <button class="bubble" id="light" data-action="5" aria-label="Change time of day">
+      <svg class="day"><use href="#i-sun"/></svg><svg class="dusk"><use href="#i-sunset"/></svg><svg class="night"><use href="#i-moon"/></svg>
+    </button>
+    <button class="bubble" id="wire" data-action="6" aria-label="Reveal wireframe">
+      <svg><use href="#i-grid"/></svg>
+    </button>
+    <button class="bubble" id="full" data-zh-label="切换全屏 (F)" data-action="8" title="Toggle fullscreen (F)" aria-label="Toggle fullscreen (F)">
+      <svg class="enter"><use href="#i-full"/></svg><svg class="exit"><use href="#i-small"/></svg>
+    </button>
+    <button class="bubble language" id="language" data-action="19" data-zh="EN" data-zh-label="Switch to English" lang="zh-Hans" title="切换到中文" aria-label="切换到中文">中文</button>
+    <button class="pill" id="remix-button" data-zh-label="编写 3D 场景提示词 (M)" data-action="11" aria-label="Write a 3D scene prompt (M)" aria-haspopup="dialog" aria-controls="remix">
+      <svg><use href="#i-code"/></svg><span data-zh="创作">Create</span>
+    </button>
+    {{GITHUB}}
+  </nav>
+  <div id="hint" class="hud"><svg aria-hidden="true"><use href="#i-orbit"/></svg>
+    <span><b data-zh="拖动旋转">Drag to orbit</b> <i></i> <b data-zh="滚轮缩放">Scroll to zoom</b></span><span class="touch"><b data-zh="拖动旋转">Drag to orbit</b> <i></i> <b data-zh="双指缩放">Pinch to zoom</b></span>
+  </div>
+  <section id="dock" data-zh-label="骑行控制" class="hud" aria-label="Ride controls">
+    <button id="pause" data-action="1" aria-label="Pause ride">
+      <svg class="pause"><use href="#i-pause"/></svg><svg class="play"><use href="#i-play"/></svg>
+    </button>
+    <label id="gauge" for="pace"><output id="speed" aria-live="off">17</output> km/h</label>
+    <input id="pace" data-zh-label="目标时速，公里每小时" type="range" min="0" max="36" value="17" data-action="9" aria-label="Target speed in kilometres per hour">
+    <span class="divider"></span>
+    <button id="coast" data-action="2" aria-label="Coast without pedaling"><svg><use href="#i-coast"/></svg></button>
+    <div id="cameras" data-panel>
+      <button id="views" data-zh-label="切换镜头 (V)" aria-label="Camera views" data-action="7" aria-expanded="false" aria-controls="presets" title="Camera views (V)">
+        <svg><use href="#i-cam"/></svg><span id="camera-name">Follow</span><svg class="carat"><use href="#i-down"/></svg>
+      </button>
+      <div id="presets" data-zh-label="镜头视角" role="group" aria-label="Camera angles">
+          <button id="mode-0" data-action="20" aria-pressed="true"><kbd>1</kbd><span data-zh="跟拍">Follow</span><svg><use href="#i-check"/></svg></button>
+          <button id="mode-1" data-action="21" aria-pressed="false"><kbd>2</kbd><span data-zh="正侧面">Side view</span><svg><use href="#i-check"/></svg></button>
+          <button id="mode-2" data-action="22" aria-pressed="false"><kbd>3</kbd><span data-zh="大特写">Portrait</span><svg><use href="#i-check"/></svg></button>
+          <button id="mode-3" data-action="23" aria-pressed="false"><kbd>4</kbd><span data-zh="脚踏">Pedals</span><svg><use href="#i-check"/></svg></button>
+          <button id="mode-4" data-action="24" aria-pressed="false"><kbd>5</kbd><span data-zh="后方追拍">Chase</span><svg><use href="#i-check"/></svg></button>
+          <button id="mode-5" data-action="25" aria-pressed="false"><kbd>6</kbd><span data-zh="俯瞰">Overhead</span><svg><use href="#i-check"/></svg></button>
+        <button id="eco" data-action="26" aria-pressed="false" title="Lower resolution and cap at 30 fps" aria-label="Reduce rendering load" data-zh-label="降低分辨率，限制到每秒 30 帧"><kbd>E</kbd><span data-zh="省电 · 30 帧">Eco · 30 fps</span><svg><use href="#i-check"/></svg></button>
+        <button id="tour" data-action="14"><svg><use href="#i-play"/></svg><span id="tour-label">Watch the tour</span></button>
+      </div>
+    </div>
+    <span class="divider last"></span>
+    <button id="bell" data-zh-label="按车铃 (B)" data-action="3" title="Ring the bell (B)" aria-label="Ring the bell (B)"><svg><use href="#i-bell"/></svg></button>
+  </section>
+  <nav id="route" data-zh-label="目的地" class="hud pill" aria-label="Destinations">
+    <button id="bay-route" data-zh-label="海风湾" data-action="16" aria-label="Breezy Bay" title="Breezy Bay"><svg class="destination"><use href="#i-bay"/></svg><span data-zh="海风湾">Bay</span></button>
+    <button id="fuji-route" data-zh-label="富士山下" data-action="17" aria-label="Fuji in bloom" title="Fuji in bloom"><svg class="destination"><use href="#i-mountain"/></svg><span data-zh="富士山">Fuji</span></button>
+    <button id="planet-route" data-zh-label="小星球 (O)" data-action="18" aria-label="Tiny Planet" title="Tiny Planet (O)"><svg class="destination"><use href="#i-planet"/></svg><span data-zh="小星球">Orbit</span></button>
+  </nav>
+  <dialog id="remix" aria-labelledby="remix-title" data-panel>
+    <button class="language" id="remix-lang" data-action="19" data-zh="EN" data-zh-label="Switch to English" lang="zh-Hans" title="切换到中文" aria-label="切换到中文">中文</button>
+    <button data-action="13" data-zh-label="关闭" aria-label="Close" id="close"><svg><use href="#i-close"/></svg></button>
+    <div class="overline"><a href="https://hellokaton.me/" target="_blank" rel="noopener">Katon</a> / Breezy Bay</div>
+    <h2 id="remix-title" data-zh="做一个 3D 场景">Make a 3D scene</h2>
+    <p data-zh="写下你想做的东西，复制完整提示词，交给能运行代码的 AI 编程助手。它会用 Blood 把场景做成一个离线网页。">Describe what moves and how people can play with it. Copy the full prompt into a coding agent to build a standalone page in Blood.</p>
+    <div class="example"><a data-demo href="https://breezy.hellokaton.me/air-mail/" target="_blank" rel="noopener"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 13 8-3 3-7 3 1-1 6 5 3v2l-6-1-3 6-2-1 1-6-8 2Z"/></svg><span data-zh="试着拆开这架双翼机">Take the biplane apart</span></a></div>
+    <label for="idea" data-zh="你想做什么？">Your scene</label>
+    <textarea id="idea" rows="3" maxlength="900" data-preview="subject" aria-describedby="idea-hint" placeholder="A brass hummingbird. Let me open its wings and see the gears turning." data-zh-placeholder="一只黄铜蜂鸟。点一下，翅膀展开，能看见里面转动的齿轮。"></textarea>
+    <span id="idea-hint"><span data-zh="留空会用蜂鸟示例。">Leave blank to use this example. </span><a data-demo href="https://breezy.hellokaton.me/hummingbird/?parts=1" target="_blank" rel="noopener" data-zh="看蜂鸟展开翅膀">See the hummingbird</a></span>
+    <details id="brief">
+      <summary data-zh="查看完整提示词">Preview full prompt</summary>
+      <blockquote id="prompt"><span data-zh="用 https://github.com/hellokaton/breezy-bay 做起点，在独立目录读 .agents/skills/blood-scene/SKILL.md。请用 Blood 做一个全新的互动 3D 场景。">Start from https://github.com/hellokaton/breezy-bay in its own directory. Follow .agents/skills/blood-scene/SKILL.md to build a new interactive 3D scene in Blood. </span><span id="subject"></span><span data-zh=" 用代码建模和控制运动，保留旋转、缩放和线框。不要用 Three.js、Blender、外部模型或手写 JS。构建并测试，在桌面和手机尺寸检查实际画面，交付可以离线打开的单个 HTML 和源码。"> Model and animate it in code. Keep orbit, zoom and wireframe. Skip Three.js, Blender, external models and handwritten JS. Build and test it. Inspect desktop and mobile views. Deliver the source and one offline HTML file.</span></blockquote>
+    </details>
+    <div class="actions">
+      <button id="copy" data-action="12" class="pill"><svg><use href="#i-copy"/></svg><span id="copy-result" aria-live="polite" data-success="Copied!" data-manual="Press Ctrl/Cmd+C">Copy prompt</span></button>
+      <a href="https://github.com/hellokaton/breezy-bay" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-git"/></svg><span data-zh="查看源码">View source</span></a>
+    </div>
+  </dialog>
+  <div id="boot" data-zh="正在给轮胎打气…" role="status">Warming up the pedals…</div>
+  <div id="problem" role="alert">
+    <h2 data-zh="场景加载失败">The ride couldn’t start.</h2>
+    <p data-zh="请用支持 WebGL 2、WebAssembly 和 gzip 解压的新版浏览器打开，并开启硬件加速。">Use a current browser with WebGL 2, WebAssembly and gzip stream support. Check that hardware acceleration is on.</p>
+    <a data-zh="去 GitHub 看骑行动画" href="https://github.com/hellokaton/breezy-bay">See the ride on GitHub</a>
+  </div>
+  <noscript>请开启 JavaScript 以运行浏览器适配器。<br>Enable JavaScript to start the ride.</noscript>
+</main>
+<script id="module" type="application/gzip">{{WASM}}</script>
+<script>{{HOST}}</script>
+</body>
+</html>

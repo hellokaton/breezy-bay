@@ -1,0 +1,11 @@
+/dist/
+/.cache/
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+*.wasm
+.env*
+*.mp4
+!site/breezy-bay.mp4
+*.webm

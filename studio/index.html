@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" data-status="loading">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>{{TITLE}} · Blood</title>
+  <meta name="description" content="Rotate {{TITLE}}, pull it apart and inspect its wireframe. This interactive 3D scene fits in one HTML file.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23e34127'/%3E%3Cpath fill='white' d='M8 37 54 9 43 55 27 37 41 23 23 34Z'/%3E%3C/svg%3E">
+  <style>{{CSS}}</style>
+</head>
+<body>
+  <main id="stage">
+    <canvas id="bay" tabindex="0" aria-label="Drag to rotate. Scroll or pinch to zoom. Double-click to reset." data-zh-label="拖动旋转，滚轮或双指缩放，双击回正。"></canvas>
+    <header>
+      <h1>{{TITLE}}</h1>
+      <nav>
+        <button id="language" data-action="19" data-zh="EN" data-zh-label="Switch to English" lang="zh-Hans" aria-label="切换到中文" title="切换到中文">中文</button>
+        <button id="wire" data-action="6" title="Toggle wireframe (W)" aria-label="Toggle wireframe (W)" data-zh-label="切换线框 (W)" data-zh="线框">Wire</button>
+        {{GITHUB}}
+      </nav>
+    </header>
+    <footer>
+      <div class="tools">
+        <button id="dusk" data-action="5"><span id="sky-label">Sunset</span></button>
+        <button id="reset" data-action="8" data-zh="视角回正">Reset view</button>
+        <button id="expand" data-action="7"><span id="expand-label">Take apart</span></button>
+      </div>
+      <div class="dock">
+        <button id="pause" data-action="1" aria-label="Pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="m7 3 14 9-14 9z"/><path class="stop" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg>
+        </button>
+        <label for="speed"><span data-zh="速度">Speed</span> <output id="value">100%</output></label>
+        <input id="speed" data-action="9" type="range" min="10" max="200" step="5" value="100" aria-label="Animation speed" data-zh-label="动画播放速度">
+      </div>
+    </footer>
+    <p id="boot" role="status" data-zh="正在生成模型…">Building the model…</p>
+    <p id="problem" role="alert" data-zh="无法启动 3D 场景。请用支持 WebGL 2 的新版浏览器打开，并开启硬件加速。">The 3D scene couldn’t start. Open this file in a current WebGL 2 browser with hardware acceleration on.</p>
+    <noscript>请开启 JavaScript 以运行浏览器适配器。<br>Enable JavaScript to start the scene.</noscript>
+  </main>
+  <script id="module" type="application/gzip">{{WASM}}</script>
+  <script>{{HOST}}</script>
+</body>
+</html>

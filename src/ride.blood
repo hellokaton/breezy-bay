@@ -1,0 +1,182 @@
+namespace breezy
+
+// Coordinates are meters with +X forward and +Y up. Wheel and crank angles
+// increase clockwise. Foot angles increase counterclockwise.
+const WHEEL_RADIUS: f64 = 0.55
+const GEAR_RATIO: f64 = 2.25
+const CRANK_X: f64 = -0.135
+const CRANK_Y: f64 = 0.515
+const CRANK_RADIUS: f64 = 0.24
+const HIP_X: f64 = -0.26
+const HIP_Y: f64 = 1.49
+const THIGH: f64 = 0.635
+const SHIN: f64 = 0.615
+const INITIAL_WHEEL: f64 = 0.18
+const INITIAL_CRANK: f64 = 0.68
+const INITIAL_SPEED: f64 = 17.0 / 3.6
+
+@derive(Copy)
+struct Leg {
+    pedal_x: f64
+    pedal_y: f64
+    angle: f64
+    ankle_x: f64
+    ankle_y: f64
+    knee_x: f64
+    knee_y: f64
+}
+
+struct Pose {
+    body_y: f64
+    body_z: f64
+    head_y: f64
+    scarf: f64
+    blink: f64
+    look: f64
+    breath: f64
+    near: Leg
+    far: Leg
+}
+
+struct State {
+    elapsed: f64
+    distance: f64
+    speed: f64
+    wheel: f64
+    crank: f64
+    effort: f64
+    support: f64
+    pose: Pose
+}
+
+fn solve_leg(crank: f64, hip_y: f64) -> Leg {
+    let (pedal_sin, pedal_cos) = std.f64.sin_cos(crank)
+    let pedal_x = CRANK_X + CRANK_RADIUS * pedal_cos
+    let pedal_y = CRANK_Y - CRANK_RADIUS * pedal_sin
+    let angle = -0.075 + 0.24 * pedal_sin - 0.10 * pedal_cos
+    let (foot_sin, foot_cos) = std.f64.sin_cos(angle)
+    let ankle_x = pedal_x - 0.083 * foot_cos - 0.120 * foot_sin
+    let ankle_y = pedal_y - 0.083 * foot_sin + 0.120 * foot_cos
+
+    // Intersect the thigh and shin circles in the forward half-plane.
+    let dx = ankle_x - HIP_X
+    let dy = ankle_y - hip_y
+    let length_squared = dx * dx + dy * dy
+    let length = std.f64.sqrt(length_squared)
+    let along = (THIGH * THIGH - SHIN * SHIN + length_squared) / (2.0 * length)
+    let forward = std.f64.sqrt(std.f64.max(0.0, THIGH * THIGH - along * along))
+    Leg {
+        pedal_x: pedal_x
+        pedal_y: pedal_y
+        angle: angle
+        ankle_x: ankle_x
+        ankle_y: ankle_y
+        knee_x: HIP_X + (along * dx - forward * dy) / length
+        knee_y: hip_y + (along * dy + forward * dx) / length
+    }
+}
+
+fn pose(elapsed: f64, speed: f64, crank: f64, effort: f64) -> Pose {
+    let body_y = 0.020 * effort * std.f64.sin(2.0 * crank + 0.32)
+    let breath = 0.005 * std.f64.sin(periodic(elapsed, 4.4) * std.f64.TAU / 4.4)
+    let wind = std.f64.clamp(speed / 10.0, 0.0, 1.0)
+    let flutter = 0.66 * std.f64.sin(periodic(elapsed, 0.78) * std.f64.TAU / 0.78)
+                + 0.34 * std.f64.sin(periodic(elapsed, 0.42) * std.f64.TAU / 0.42 + 0.6)
+    let blink_time = periodic(elapsed, 13.6)
+    let glance_time = periodic(elapsed, 16.8)
+    Pose {
+        body_y: body_y
+        body_z: 0.026 * effort * std.f64.sin(crank - 0.20)
+        head_y: 0.013 * effort * std.f64.sin(2.0 * crank - 0.25) + 0.45 * breath
+        scarf: 0.10 * wind + (0.026 + 0.17 * wind) * flutter
+        blink: pulse(blink_time, 2.25, 0.10) + pulse(blink_time, 6.93, 0.10)
+             + pulse(blink_time, 11.20, 0.10) + pulse(blink_time, 11.46, 0.10)
+        look: 0.15 * pulse(glance_time, 5.1, 1.05) - 0.11 * pulse(glance_time, 13.5, 0.92)
+        breath: breath
+        near: solve_leg(crank, HIP_Y + body_y)
+        far: solve_leg(crank + std.f64.PI, HIP_Y + body_y)
+    }
+}
+
+fn initial_state() -> State {
+    State {
+        elapsed: 0.0
+        distance: 0.0
+        speed: INITIAL_SPEED
+        wheel: INITIAL_WHEEL
+        crank: INITIAL_CRANK
+        effort: 1.0
+        support: 0.0
+        pose: pose(0.0, INITIAL_SPEED, INITIAL_CRANK, 1.0)
+    }
+}
+
+fn drive(speed: f64, target: f64, dt: f64) -> (f64, f64) {
+    let time_constant = 2.15
+    let response = -std.f64.expm1(-dt / time_constant)
+    let next = speed + (target - speed) * response
+    let distance = target * dt + (speed - target) * time_constant * response
+    (next, std.f64.max(0.0, distance))
+}
+
+fn freewheel(speed: f64, dt: f64) -> (f64, f64) {
+    // Rolling resistance plus speed-dependent drag, analytically integrated
+    // until the wheels come to rest.
+    let drag = 0.105
+    let rolling = 0.16
+    let resting_speed = rolling / drag
+    let stop_after = std.f64.log1p(speed / resting_speed) / drag
+    let active = std.f64.min(dt, stop_after)
+    let response = -std.f64.expm1(-drag * active)
+    let next = if dt >= stop_after {
+        0.0
+    } else {
+        std.f64.max(0.0, speed - (speed + resting_speed) * response)
+    }
+    let distance = (speed + resting_speed) / drag * response - resting_speed * active
+    (next, std.f64.max(0.0, distance))
+}
+
+fn brake(speed: f64, dt: f64) -> (f64, f64) {
+    let deceleration = 3.15
+    let stop_after = speed / deceleration
+    let active = std.f64.min(dt, stop_after)
+    let next = if dt >= stop_after { 0.0 } else { speed - deceleration * active }
+    (next, (speed + next) * 0.5 * active)
+}
+
+fn ease(value: f64, target: f64, dt: f64, time_constant: f64) -> f64 {
+    let next = value + (target - value) * -std.f64.expm1(-dt / time_constant)
+    if std.f64.abs(next - target) < 0.000001 { target } else { next }
+}
+
+fn advance(mut state: State, dt: f64, target_kmh: f64, coast: i32) {
+    let target = if std.f64.is_finite(target_kmh) {
+        std.f64.clamp(target_kmh, 0.0, 36.0) / 3.6
+    } else {
+        state.speed
+    }
+
+    let pedaling = coast == 0 && target > 0.0
+    let (speed, distance) = if coast != 0 {
+        freewheel(state.speed, dt)
+    } else if pedaling {
+        drive(state.speed, target, dt)
+    } else {
+        brake(state.speed, dt)
+    }
+    let wheel_delta = distance / WHEEL_RADIUS
+    let effort = if pedaling { smooth_unit(speed / INITIAL_SPEED) } else { 0.0 }
+    let support = if pedaling { 0.0 } else { 1.0 - smooth_unit(speed / 1.25) }
+
+    state.elapsed = state.elapsed + dt
+    state.distance = state.distance + distance
+    state.speed = speed
+    state.wheel = wrap(state.wheel + wheel_delta)
+    if pedaling {
+        state.crank = wrap(state.crank + wheel_delta / GEAR_RATIO)
+    }
+    state.effort = ease(state.effort, effort, dt, 0.26)
+    state.support = ease(state.support, support, dt, 0.18)
+    state.pose = pose(state.elapsed, speed, state.crank, state.effort)
+}

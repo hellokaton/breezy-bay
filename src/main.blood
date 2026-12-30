@@ -1,0 +1,195 @@
+namespace breezy
+
+// The browser holds only an opaque u64. All application state stays in Wasm.
+struct App {
+    state: State
+    band: Band
+    painter: Painter
+    rider: Rider
+    coast: Coast
+    fuji: Fuji
+    planet: Planet
+    space: f64
+    spin_angle: f64
+    list: Vec<Instance>
+    director: Director
+    screen: Screen
+    last: f64
+    reduced: bool
+    zh: bool
+    eco: bool
+    next_draw: f64
+    dpi: f64
+    paused: bool
+    coast_on: bool
+    photo: bool
+    target: f64
+    shown: i32
+    panel: i32
+    chime: f64
+    sky: i32
+    climate: f64
+    destination: i32
+    route: f64
+    lines: bool
+    wire: f64
+}
+
+fn app_init(w: i32, h: i32, dpi: f64, reduced: bool, shaders: Shaders) -> u64 needs { GL, Web } {
+    let eco = starts_with("quality","eco")
+    let s = screen(w,h,dpi,pixel_scale(eco))
+    Web.size(s.px,s.py)
+    let painter = painter_init(s,shaders)
+    if !painter.ready { return 0u64 }
+    let app = App {
+        state:initial_state(), band:band(), painter:move painter, rider:rider_assets(), coast:coast_assets()
+        fuji:fuji_assets(), planet:planet_assets(), space:0.0, spin_angle:0.0, list:[], director:director(s), screen:s, last:0.0
+        reduced, zh:Web.language(), eco, next_draw:0.0, dpi, paused:reduced, coast_on:false, photo:false, target:17.0, shown:17
+        panel:0, chime:0.0, sky:0, climate:0.0, destination:0, route:0.0, lines:false, wire:0.0
+    }
+    copy_labels(app.zh)
+    landing(mut app)
+    show_controls(app)
+    std.hot.box_new(move app)
+}
+
+// A restored WebGL context has no objects. Keep the simulation, camera and
+// controls in Wasm and only rebuild the resources owned by the GPU.
+fn app_restore(h: u64, shaders: Shaders) -> bool needs { GL } {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return false }
+    a.painter = painter_init(a.screen,shaders)
+    let ready = a.painter.ready
+    if ready {
+        a.rider = rider_assets()
+        a.coast = coast_assets()
+        a.fuji = fuji_assets()
+        a.planet = planet_assets()
+        a.list.clear()
+        a.next_draw = 0.0
+        a.director.first = no_finger()
+        a.director.second = no_finger()
+    }
+    let _ = std.hot.try_box_put(h,move a)
+    ready
+}
+
+fn draw(mut app: App, q: Shot, bell: f64) needs { GL } {
+    let s = app.screen
+    let zero = p(0.0,0.0,0.0)
+    let pic = Picture {
+        camera:orbit(s,planet_shot(s,q,app.space)), sun:time_of_day(app.climate), screen:s
+        time:app.state.elapsed, distance:app.state.distance
+        breeze:saturate(app.state.speed*3.6/13.0), flutter:app.state.pose.scarf
+        wire:app.wire, bell, tower:zero, boat:zero, route:app.route, space:app.space, orbit_angle:app.spin_angle
+    }
+    app.list.clear()
+    if app.space < 0.74 {
+        coast_scene(mut app.list,app.coast,mut pic)
+        if app.route > 0.0 { fuji_scene(mut app.list,app.fuji,pic) }
+    }
+    if app.space > 0.012 { little_planet(mut app.list,app.planet,app.coast,pic) }
+    rider_scene(mut app.list,app.rider,app.state,pic)
+    render(app.painter,app.list,pic)
+}
+
+fn approach(x: f64, target: f64, delta: f64) -> f64 {
+    if x < target { std.f64.min(x+delta,target) } else { std.f64.max(x-delta,target) }
+}
+
+fn animate(mut a: App, dt: f64) -> bool needs { Web } {
+    if !a.paused {
+        let coast: i32 = if a.coast_on { 1 } else { 0 }
+        let from = a.state.distance
+        let seconds = dt*(1.0-0.64*smooth_unit(a.space))
+        advance(mut a.state,seconds,a.target,coast)
+        if a.space > 0.0 {
+            a.spin_angle = wrap(a.spin_angle+(a.state.distance-from)/planetary_radius(a.space))
+        } else { a.spin_angle = 0.0 }
+        display_speed(mut a)
+    }
+    if a.director.tour >= 0.0 {
+        if !a.paused { a.director.tour += dt }
+        let t = a.director.tour
+        a.director.frame = tour_shot(a.screen,t)
+        a.climate = tour_light(t)
+        a.wire = tour_wire(t)
+        a.route = tour_route(t)
+        a.space = tour_space(t)
+        let next = (a.climate+0.5).to_i32()
+        let stop = if a.space > 0.5 {2} else {(a.route+0.5).to_i32()}
+        let lines = a.wire > 0.5
+        if next != a.sky || stop != a.destination || lines != a.lines {
+            a.sky = next
+            a.destination = stop
+            a.lines = lines
+            show_controls(a)
+        }
+        if t >= 22.0 {
+            focus(mut a.director,a.screen,0)
+            show_controls(a)
+        }
+    } else {
+        direct(mut a.director,dt,a.reduced)
+        let step = if a.reduced { 3.0 } else { dt }
+        a.climate = approach(a.climate,a.sky.to_f64(),step*1.22)
+        a.route = approach(a.route,if a.destination == 1 {1.0} else {0.0},step*1.36)
+        a.space = approach(a.space,if a.destination == 2 {1.0} else {0.0},step*0.64)
+        a.wire = approach(a.wire,if a.lines {1.0} else {0.0},step*1.32)
+    }
+    if a.chime > 0.0 {
+        a.chime += dt
+        if a.chime > 0.96 {
+            a.chime = 0.0
+            attr("bell","data-ring","false")
+        }
+    }
+    if !a.paused || a.chime > 0.0 { return true }
+    if a.director.tour >= 0.0 { return false }
+    a.director.settle > 0.0 || a.climate != a.sky.to_f64()
+        || a.route != (if a.destination == 1 {1.0} else {0.0})
+        || a.space != (if a.destination == 2 {1.0} else {0.0})
+        || a.wire != (if a.lines { 1.0 } else { 0.0 })
+}
+
+@export("bay_frame")
+pub fn bay_frame(h: u64, now: f64, width: i32, height: i32, dpi: f64) -> i32 needs { GL, Web } {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    let resized = a.screen.width != width || a.screen.height != height
+    if a.eco && !resized && a.dpi == dpi && !a.photo && now+1.0 < a.next_draw {
+        let _ = std.hot.try_box_put(h,move a)
+        return 2
+    }
+    a.next_draw = next_frame(a.eco,a.next_draw,now)
+    let dt = if a.last > 0.0 { std.f64.clamp((now-a.last)*0.001,0.0,0.10) } else { 0.0 }
+    a.last = now
+    if resized || a.dpi != dpi {
+        a.dpi = dpi
+        a.screen = screen(width,height,dpi,pixel_scale(a.eco))
+        Web.size(a.screen.px,a.screen.py)
+        if resized && a.director.preset >= 0 {
+            let q = framing(a.screen,a.director.preset)
+            a.director.goal = q
+            a.director.frame = q
+        }
+    }
+    let active = a.panel != 2
+    let playing = if active { animate(mut a,dt) } else { false }
+    let q = a.director.frame
+    let bell = pulse(a.chime,0.366,0.355)
+    draw(mut a,q,bell)
+    if a.photo {
+        Web.picture(std.bytes.of_str(if a.destination == 0 { "Breezy-Bay.png" } else if a.destination == 1 { "Fuji-in-Bloom.png" } else { "Tiny-Planet.png" }))
+        a.photo = false
+    }
+    let _ = std.hot.try_box_put(h,move a)
+    if playing { 1 } else { 0 }
+}
+
+@export("bay_event")
+pub fn bay_event(h: u64, tag: i32, code: i32, a: f64, b: f64, c: f64) -> i32 needs { Web } {
+    let .Some(app) = std.hot.try_box_take<App>(h) else { return 0 }
+    let handled = input(mut app,tag,code,a,b)
+    if app.paused || app.panel == 2 || tag == 8 { app.next_draw = 0.0 }
+    let _ = std.hot.try_box_put(h,move app)
+    handled
+}

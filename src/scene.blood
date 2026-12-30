@@ -1,0 +1,202 @@
+namespace breezy
+
+// All geometry is built once. A frame is just a list of transforms and materials.
+struct Rider {
+    frame: Mesh
+    wheel: Mesh
+    chain: Mesh
+    gear: Mesh
+    cog: Mesh
+    right_pedal: Mesh
+    left_pedal: Mesh
+    body: Mesh
+    scarf: Mesh
+    head: Mesh
+    eye: Mesh
+    lid: Mesh
+    right_wing: Mesh
+    left_wing: Mesh
+    thigh: Mesh
+    shin: Mesh
+    foot: Mesh
+}
+
+fn rider_assets() -> Rider needs { GL } {
+    Rider {
+        frame: upload(bike_frame(),true)
+        wheel: upload(bike_wheel(),true)
+        chain: upload(bike_chain(),true)
+        gear: upload(bike_gear(),true)
+        cog: upload(bike_cog(),true)
+        right_pedal: upload(bike_pedal(1.0),true)
+        left_pedal: upload(bike_pedal(-1.0),true)
+        body: upload(bird_body(),true)
+        scarf: upload(bird_scarf(),true)
+        head: upload(bird_head(),true)
+        eye: upload(bird_eye(),true)
+        lid: upload(bird_lid(),true)
+        right_wing: upload(bird_wing(1.0),true)
+        left_wing: upload(bird_wing(-1.0),true)
+        thigh: upload(bird_thigh(),true)
+        shin: upload(bird_shin(),true)
+        foot: upload(bird_foot(),true)
+    }
+}
+
+struct Coast {
+    deck: Mesh
+    edge: Mesh
+    flowers: Mesh
+    flecks: Mesh
+    island: Mesh
+    pool: Mesh
+    boat: Mesh
+    wake: Mesh
+    harbour: Mesh
+    town: Mesh
+    hills: Mesh
+    clouds: Mesh
+    gull: Mesh
+    wing: Mesh
+}
+
+fn coast_assets() -> Coast needs { GL } {
+    Coast {
+        deck: upload(world_deck(),false)
+        edge: upload(world_edge(),true)
+        flowers: upload(world_flowers(),false)
+        flecks: upload(world_flecks(),false)
+        island: upload(world_island(),true)
+        pool: upload(world_pool(),false)
+        boat: upload(world_boat(),true)
+        wake: upload(world_wake(),false)
+        harbour: upload(world_harbour(),false)
+        town: upload(world_town(),false)
+        hills: upload(world_hills(),false)
+        clouds: upload(world_clouds(),false)
+        gull: upload(world_gull(),true)
+        wing: upload(world_gull_wing(),true)
+    }
+}
+
+fn moving_part(mut list: Vec<Instance>, mesh: Mesh, m: Transform) {
+    place(mut list,mesh,m,0,true)
+}
+
+fn rider_scene(mut list: Vec<Instance>, r: Rider, st: State, pic: Picture) {
+    let v = st.pose
+    let base = rotation(0.012*sn(st.crank)*pic.breeze,0.0,0.0)
+    moving_part(mut list,r.frame,base)
+    moving_part(mut list,r.chain,base)
+    for x in [-1.0f64,1.0] {
+        let wheel = xform(p(x,WHEEL_RADIUS,0.0),spin(0.0,0.0,-st.wheel))
+        moving_part(mut list,r.wheel,compose(base,wheel))
+    }
+    let gear = xform(p(CRANK_X,CRANK_Y,0.115),spin(0.0,0.0,-st.crank))
+    let rear = xform(p(-1.0,0.55,0.115),spin(0.0,0.0,-st.crank*GEAR_RATIO))
+    moving_part(mut list,r.gear,compose(base,gear))
+    moving_part(mut list,r.cog,compose(base,rear))
+
+    let dy = v.body_y-0.045*st.support
+    let dz = v.body_z
+    let lean = 0.013*sn(st.crank*2.0)*pic.breeze+v.breath
+    let pivot = turn_at(p(HIP_X,HIP_Y,0.0),spin(0.0,0.0,lean))
+    let body = compose(base,compose(translation(0.0,dy,dz),pivot))
+    moving_part(mut list,r.body,body)
+    place(mut list,r.scarf,compose(body,translation(-0.353,2.389,0.079)),1,true)
+    let gaze = -0.057-v.look-0.23*pic.bell
+    let tilt = 0.021+v.head_y+0.083*pic.bell
+    let head = compose(body,xform(p(0.091,2.888+v.head_y+v.breath,0.0),spin(0.0,gaze,tilt)))
+    moving_part(mut list,r.head,head)
+
+    for side in [1.0f64,-1.0] {
+        let n = norm3(p(0.60,0.19,0.817*side))
+        let ex = norm3(p(0.817,0.0,-0.60*side))
+        let ey = norm3(times(cross3(n,ex),side))
+        let eye = compose(head,xform(p(0.284,0.096,0.35*side),R3 { a:ex,b:ey,c:n }))
+        if v.blink > 0.84 {
+            moving_part(mut list,r.lid,eye)
+        } else {
+            moving_part(mut list,r.eye,scaled(eye,1.0,1.0-0.95*v.blink,1.0))
+        }
+        let hand = p(0.749,1.686,0.339*side)
+        let wing = if side > 0.0 { r.right_wing } else { r.left_wing }
+        moving_part(mut list,wing,compose(base,turn_at(hand,spin(0.0,dz*0.834,-dy*0.84))))
+
+        let leg = if side > 0.0 { v.near } else { v.far }
+        let pedal = if side > 0.0 { r.right_pedal } else { r.left_pedal }
+        let foot = xform(p(leg.pedal_x,leg.pedal_y,0.2*side),spin(0.0,0.0,leg.angle))
+        moving_part(mut list,pedal,compose(base,foot))
+        let hip = p(HIP_X,HIP_Y+dy,0.239*side+dz)
+        let knee = p(leg.knee_x,leg.knee_y,0.242*side+dz*0.49)
+        let ankle = p(leg.ankle_x,leg.ankle_y,0.2*side)
+        // Lift the near foot clear of the crank before planting it on the road.
+        if side > 0.0 && st.support > 0.0 {
+            let u = st.support
+            let lift = sn(u*GPI)
+            let pos = lerp3(foot.origin,p(-0.165,-0.014+0.135*pic.space,0.372),u)
+            foot = xform(plus(pos,p(0.0,0.075*lift,0.099*lift)),spin(0.0,0.0,leg.angle*(1.0-u)))
+            ankle = world_point(foot,p(-0.083,0.120,0.0))
+            knee = lerp3(knee,p(-0.048,0.772,0.31),u)
+        }
+        moving_part(mut list,r.thigh,compose(base,bone(hip,knee,THIGH)))
+        moving_part(mut list,r.shin,compose(base,bone(knee,ankle,SHIN)))
+        moving_part(mut list,r.foot,compose(base,foot))
+    }
+}
+
+fn flock(mut list: Vec<Instance>, bay: Coast, t: f64, x: f64, y: f64, z: f64, size: f64) {
+    let height = 0.271*sn(t*0.68+x)+0.19*sn(t*0.431+z)
+    let pos = p(x+1.228*sn(t*0.297+x*0.06),y+height,z+0.66*cs(0.237*t+x))
+    let m = size3(xform(pos,spin(0.0,0.375+0.23*cs(0.497*t+x),0.157*sn(t*0.98+x))),size)
+    let flap = 0.5+0.5*cs(0.94*t+x)
+    let angle = 0.292*sn(t*3.462+x)*flap*flap-0.041
+    place(mut list,bay.gull,m,10,false)
+    place(mut list,bay.wing,compose(m,rotation(0.0,0.0,angle)),10,false)
+    let other = compose(rotation(0.0,GPI,0.0),rotation(0.0,0.0,angle))
+    place(mut list,bay.wing,compose(m,other),10,false)
+}
+
+fn coast_scene(mut list: Vec<Instance>, bay: Coast, mut pic: Picture) {
+    let t = pic.time
+    let d = pic.distance
+    let cam = pic.camera
+    let roll = periodic(d+5.4,10.8)-5.4
+    if pic.space <= 0.012 { place(mut list,bay.deck,translation(-roll,0.0,0.0),2,false) }
+    for index in 0..5 {
+        let x = (index.to_f64()-2.0)*10.8-roll
+        if std.f64.abs(x) > 12.6+15.1*std.f64.abs(cam.aim.x) { continue }
+        let m = translation(x,-pic.space*2.1,0.0)
+        place(mut list,bay.edge,m,8,false)
+        place(mut list,bay.flowers,m,4,false)
+        place(mut list,bay.flecks,m,8,false)
+    }
+    let u = sn(0.009*d)
+    let v = sn(0.0131*d)
+    let compact = saturate((1.356-cam.ratio)*1.21)
+    let slim = saturate((0.82-cam.ratio)*2.86)
+    let w = 0.739-0.263*compact+0.084*slim
+    let a = 0.692-0.304*compact
+    let ix = -15.009+compact*3.901+slim*1.048-u*(0.818-0.527*slim)
+    let island = size3(xform(p(ix,-0.91+0.91*w-6.9*pic.route,-23.64),spin(0.0,-0.297,0.0)),w)
+    let bx = 3.62-compact*3.052-slim*0.879-v*(0.824-0.694*slim)
+    let by = -0.899+0.018*sn(t*2.54)
+    let ship = size3(xform(p(bx,by,-13.4),spin(0.0,-0.53+0.097*cs(0.356*t),0.042*sn(1.5*t))),a)
+    pic.tower = world_point(island,p(-0.398,5.13,0.0))
+    pic.boat = ship.origin
+    place(mut list,bay.island,island,9,false)
+    place(mut list,bay.pool,island,7,false)
+    place(mut list,bay.boat,ship,5,false)
+    place(mut list,bay.wake,ship,7,false)
+    let other = size3(xform(p(-12.03+v,-0.92,17.657),spin(0.0,2.811,0.0)),0.656)
+    place(mut list,bay.island,other,9,false)
+    place(mut list,bay.harbour,translation(-1.17-u,0.0,27.27),9,false)
+    place(mut list,bay.town,translation(0.0,0.0,0.0),9,false)
+    place(mut list,bay.hills,xform(p(0.0,-2.1*pic.route,0.0),spin(0.0,0.006*u,0.0)),3,false)
+    place(mut list,bay.clouds,rotation(0.0,0.066*sn(0.043*t),0.0),6,false)
+    flock(mut list,bay,t,-8.817,4.543,-14.644,0.872)
+    flock(mut list,bay,t,-10.214,5.014,-16.294,0.572)
+    flock(mut list,bay,t,0.972,5.517,-17.937,0.779)
+    flock(mut list,bay,t,3.974,4.267,-18.381,0.581)
+    flock(mut list,bay,t,9.215,6.73,15.635,1.21)
+}

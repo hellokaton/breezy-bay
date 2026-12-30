@@ -1,0 +1,32 @@
+namespace breezy
+
+test "coastal meshes emit finite geometry for every scene layer" {
+    let deck = world_deck()
+    assert vert_count(deck)>10u32
+    let edge = world_edge()
+    assert vert_count(edge)>10u32
+    let flowers = world_flowers()
+    assert vert_count(flowers)>10u32
+    let flecks = world_flecks()
+    assert vert_count(flecks)>10u32
+    let island = world_island()
+    assert vert_count(island)>10u32
+    let pool = world_pool()
+    assert vert_count(pool)>10u32
+    let boat = world_boat()
+    assert vert_count(boat)>10u32
+    let wake = world_wake()
+    assert vert_count(wake)>10u32
+    let harbour = world_harbour()
+    assert vert_count(harbour)>10u32
+    let town = world_town()
+    assert vert_count(town)>10u32
+    let hills = world_hills()
+    assert vert_count(hills)>1000u32
+    let clouds = world_clouds()
+    assert vert_count(clouds)>10u32
+    let gull = world_gull()
+    assert vert_count(gull)>10u32
+    let wing = world_gull_wing()
+    assert vert_count(wing)>10u32
+}

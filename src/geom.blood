@@ -1,0 +1,316 @@
+namespace breezy
+
+@derive(Copy)
+struct P { x: f64, y: f64, z: f64 }
+
+@derive(Copy)
+struct R3 { a: P, b: P, c: P }
+struct Geo { verts: Vec<f32>, indices: Vec<u32> }
+
+@derive(Copy)
+struct Station { center: P, height: f64, width: f64 }
+
+const GPI: f64 = 3.141592653589793
+const GTAU: f64 = 6.283185307179586
+fn p(x: f64, y: f64, z: f64) -> P { P { x, y, z } }
+
+fn plus(a: P, b: P) -> P { p(a.x + b.x, a.y + b.y, a.z + b.z) }
+
+fn minus(a: P, b: P) -> P { p(a.x - b.x, a.y - b.y, a.z - b.z) }
+
+fn times(a: P, s: f64) -> P { p(a.x * s, a.y * s, a.z * s) }
+
+fn lerp3(a: P, b: P, t: f64) -> P { plus(times(a, 1.0 - t), times(b, t)) }
+
+fn cross3(a: P, b: P) -> P { p(a.y*b.z-a.z*b.y, a.z*b.x-a.x*b.z, a.x*b.y-a.y*b.x) }
+
+fn length3(a: P) -> f64 { std.f64.sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+
+fn norm3(a: P) -> P {
+    let d = length3(a)
+    if d < 0.000000000001 { p(0.0, 1.0, 0.0) } else { times(a, 1.0/d) }
+}
+
+fn flat() -> R3 { R3 { a: p(1.0, 0.0, 0.0), b: p(0.0, 1.0, 0.0), c: p(0.0, 0.0, 1.0) } }
+
+fn rotated(r: R3, v: P) -> P { plus(plus(times(r.a, v.x), times(r.b, v.y)), times(r.c, v.z)) }
+
+fn spin(x: f64, y: f64, z: f64) -> R3 {
+    let sx = sn(x)
+    let cx = cs(x)
+    let sy = sn(y)
+    let cy = cs(y)
+    let sz = sn(z)
+    let cz = cs(z)
+    R3 {
+        a: p(cz*cy, sz*cy, -sy),
+        b: p(cz*sy*sx-sz*cx, sz*sy*sx+cz*cx, cy*sx),
+        c: p(cz*sy*cx+sz*sx, sz*sy*cx-cz*sx, cy*cx)
+    }
+}
+
+fn sn(t: f64) -> f64 { std.f64.sin(t) }
+
+fn cs(t: f64) -> f64 { std.f64.cos(t) }
+
+fn geo() -> Geo { Geo { verts: [], indices: [] } }
+
+fn vertex(mut g: Geo, pos: P, normal: P, color: u32, gloss: f64) {
+    let n = norm3(normal)
+    g.verts.push(pos.x.to_f32())
+    g.verts.push(pos.y.to_f32())
+    g.verts.push(pos.z.to_f32())
+    g.verts.push(n.x.to_f32())
+    g.verts.push(n.y.to_f32())
+    g.verts.push(n.z.to_f32())
+    g.verts.push(((color>>16 &255u32).to_f32())/255.0)
+    g.verts.push(((color>>8 &255u32).to_f32())/255.0)
+    g.verts.push(((color &255u32).to_f32())/255.0)
+    g.verts.push(gloss.to_f32())
+}
+
+fn face3(mut g: Geo, a: u32, b: u32, c: u32) {
+    g.indices.push(a)
+    g.indices.push(b)
+    g.indices.push(c)
+}
+
+fn tri(mut g: Geo, a: P, b: P, c: P, color: u32, gloss: f64) {
+    let n = norm3(cross3(minus(b, a), minus(c, a)))
+    let i = vert_count(g)
+    vertex(mut g, a, n, color, gloss)
+    vertex(mut g, b, n, color, gloss)
+    vertex(mut g, c, n, color, gloss)
+    face3(mut g, i, i+1u32, i+2u32)
+}
+
+fn quad(mut g: Geo, a: P, b: P, c: P, d: P, color: u32, gloss: f64) {
+    let n = norm3(cross3(minus(b, a), minus(c, a)))
+    let i = vert_count(g)
+    vertex(mut g, a, n, color, gloss)
+    vertex(mut g, b, n, color, gloss)
+    vertex(mut g, c, n, color, gloss)
+    vertex(mut g, d, n, color, gloss)
+    face3(mut g, i, i+1u32, i+2u32)
+    face3(mut g, i, i+2u32, i+3u32)
+}
+
+fn vert_count(g: Geo) -> u32 {(g.verts.len() / 10u64).to_u32() }
+
+fn tint3(c: u32, d: u32, t: f64) -> u32 {
+    let q = std.f64.clamp(t, 0.0, 1.0)
+    let r = (((c>>16 & 255u32).to_f64())*(1.0-q)+((d>>16 &255u32).to_f64())*q).to_u32()
+    let green = (((c>>8 & 255u32).to_f64())*(1.0-q)+((d>>8 &255u32).to_f64())*q).to_u32()
+    let blue = (((c & 255u32).to_f64())*(1.0-q)+((d & 255u32).to_f64())*q).to_u32()
+    (r<<16u32)|(green<<8u32)|blue
+}
+
+fn station(x: f64, y: f64, z: f64, h: f64, w: f64) -> Station { Station { center: p(x, y, z), height: h, width: w } }
+
+fn positive_i(x: i64, low: i64, high: i64) -> i64 { if x<low {low} else if x>high {high} else {x} }
+
+fn interp(v0: f64, v1: f64, v2: f64, v3: f64, f: f64) -> f64 { v1+0.5*f*((v2-v0)+f*(2.0*v0-5.0*v1+4.0*v2-v3+f*(3.0*(v1-v2)+v3-v0))) }
+
+fn sample(points: [Station], t: f64) -> Station {
+    let count = points.len()
+    let q = std.f64.clamp(t, 0.0, 1.0)*(count-1u64).to_f64()
+    let ix = std.f64.min((count-2u64).to_f64(), std.f64.floor(q)).to_u64()
+    let f = q-ix.to_f64()
+    let aa = if ix == 0u64 {ix} else {ix-1u64}
+    let dd = if ix+2u64 >= count {count-1u64} else {ix+2u64}
+    let a = points[aa]
+    let b = points[ix]
+    let c = points[ix+1u64]
+    let d = points[dd]
+    Station { center: p(interp(a.center.x, b.center.x, c.center.x, d.center.x, f), interp(a.center.y, b.center.y, c.center.y, d.center.y, f), interp(a.center.z, b.center.z, c.center.z, d.center.z, f)), height: interp(a.height, b.height, c.height, d.height, f), width: interp(a.width, b.width, c.width, d.width, f) }
+}
+
+fn triangle(mut g: Geo, a: P, b: P, c: P, color: u32, gloss: f64, na: P, nb: P, nc: P) {
+    let i = vert_count(g)
+    vertex(mut g, a, na, color, gloss)
+    vertex(mut g, b, nb, color, gloss)
+    vertex(mut g, c, nc, color, gloss)
+    face3(mut g, i, i+1u32, i+2u32)
+}
+
+fn ball(mut g: Geo, center: P, radii: P, color: u32, gloss: f64, rotation: R3, n: i64) {
+    let sides = positive_i(n, 8, 64)
+    let rows = positive_i(n/2, 4, 32)
+    let first = vert_count(g)
+    for j in 0..=rows {
+        let v = -GPI*0.5+GPI*j.to_f64()/rows.to_f64()
+        let f = cs(v)
+        let sy = sn(v)
+        for i in 0..sides {
+            let u = GTAU*i.to_f64()/sides.to_f64()
+            let local = p(radii.x*sn(u)*f, radii.y*sy, radii.z*cs(u)*f)
+            let no = p(sn(u)*f/radii.x, sy/radii.y, cs(u)*f/radii.z)
+            vertex(mut g, plus(center, rotated(rotation, local)), rotated(rotation, no), color, gloss)
+            if j<rows {
+                let a = first+(j*sides+i).to_u32()
+                let b = first+(j*sides+(i+1)%sides).to_u32()
+                let c = a+sides.to_u32()
+                let d = b+sides.to_u32()
+                face3(mut g, a, b, c)
+                face3(mut g, b, d, c)
+            }
+        }
+    }
+}
+
+fn block(mut g: Geo, center: P, size: P, color: u32, gloss: f64, rotation: R3) {
+    let h = times(size, 0.5)
+    for face in 0..6u64 {
+        let pair = face/2u64
+        let positive = face%2u64 == 1u64
+        let sign = if positive {1.0} else {-1.0}
+        for i in 0..4u64 {
+            let u = if i == 0u64 || i == 3u64 {-1.0} else {1.0}
+            let v = if i<2u64 {-1.0} else {1.0}
+            let q = if pair == 0u64 {p(sign*h.x, u*h.y, v*h.z)} else if pair == 1u64 {p(u*h.x, sign*h.y, v*h.z)} else {p(u*h.x, v*h.y, sign*h.z)}
+            let world = plus(center, rotated(rotation, q))
+            let normal = if pair == 0u64 {p(sign, 0.0, 0.0)} else if pair == 1u64 {p(0.0, sign, 0.0)} else {p(0.0, 0.0, sign)}
+            vertex(mut g, world, rotated(rotation, normal), color, gloss)
+        }
+        let end = vert_count(g)
+        let a = end-4u32
+        if (face == 1u64 || face == 2u64 || face == 5u64) {
+            face3(mut g, a, a+1u32, a+3u32)
+            face3(mut g, a+1u32, a+2u32, a+3u32)
+        } else {
+            face3(mut g, a, a+3u32, a+1u32)
+            face3(mut g, a+1u32, a+3u32, a+2u32)
+        }
+    }
+}
+
+fn rod(mut g: Geo, a: P, b: P, radius: f64, tip: f64, color: u32, gloss: f64, n: i64) {
+    let sides = positive_i(n, 6, 64)
+    let axis = norm3(minus(b, a))
+    let guide = if std.f64.abs(axis.z)>0.985 {p(0.0, 1.0, 0.0)} else {p(0.0, 0.0, 1.0)}
+    let xx = norm3(cross3(axis, guide))
+    let zz = norm3(cross3(xx, axis))
+    let slope = (radius-tip)/std.f64.max(length3(minus(b, a)), 0.000001)
+    let first = vert_count(g)
+    for i in 0..sides {
+        let u = GTAU*i.to_f64()/sides.to_f64()
+        let radial = plus(times(xx, sn(u)), times(zz, cs(u)))
+        let no = norm3(plus(radial, times(axis, slope)))
+        vertex(mut g, plus(a, times(radial, radius)), no, color, gloss)
+        vertex(mut g, plus(b, times(radial, tip)), no, color, gloss)
+        let j = first+(i*2).to_u32()
+        let k = first+((i+1)%sides*2).to_u32()
+        face3(mut g, j, k, j+1u32)
+        face3(mut g, k, k+1u32, j+1u32)
+    }
+    let cap_a = vert_count(g)
+    for i in 0..sides {
+        let u = GTAU*i.to_f64()/sides.to_f64()
+        vertex(mut g, plus(a, plus(times(xx, sn(u)*radius), times(zz, cs(u)*radius))), times(axis, -1.0), color, gloss)
+    }
+    let cap_b = vert_count(g)
+    for i in 0..sides {
+        let u = GTAU*i.to_f64()/sides.to_f64()
+        vertex(mut g, plus(b, plus(times(xx, sn(u)*tip), times(zz, cs(u)*tip))), axis, color, gloss)
+    }
+    for i in 1..sides-1 {
+        face3(mut g, cap_a, cap_a+i.to_u32(), cap_a+(i+1).to_u32())
+        face3(mut g, cap_b, cap_b+(i+1).to_u32(), cap_b+i.to_u32())
+    }
+}
+
+fn ring(mut g: Geo, center: P, major: f64, minor: f64, color: u32, gloss: f64, n: i64, m: i64, start_angle: f64, end_angle: f64, rotation: R3) {
+    let sides = positive_i(m, 6, 24)
+    let rows = positive_i(n, 12, 96)
+    let first = vert_count(g)
+    for j in 0..=rows {
+        let v = j.to_f64()/rows.to_f64()
+        let angle = start_angle+(end_angle-start_angle)*v
+        for i in 0..sides {
+            let u = GTAU*i.to_f64()/sides.to_f64()
+            let rr = major+minor*cs(u)
+            let local = p(rr*cs(angle), rr*sn(angle), minor*sn(u))
+            let no = p(cs(u)*cs(angle), cs(u)*sn(angle), sn(u))
+            vertex(mut g, plus(center, rotated(rotation, local)), rotated(rotation, no), color, gloss)
+            if j<rows {
+                let a = first+(j*sides+i).to_u32()
+                let b = first+(j*sides+(i+1)%sides).to_u32()
+                let c = a+sides.to_u32()
+                let d = b+sides.to_u32()
+                face3(mut g, a, c, b)
+                face3(mut g, b, c, d)
+            }
+        }
+    }
+}
+
+fn stroke(mut g: Geo, points: [Station], color: u32, gloss: f64, n: i64, k: i64) {
+    if points.len()<2u64 {
+        return
+    }
+    let sides = positive_i(n, 5, 40)
+    let steps = positive_i(k, 1, 12)
+    let rows = (points.len()-1u64)*steps.to_u64()
+    let first = vert_count(g)
+    for row in 0..=rows {
+        let t = row.to_f64()/rows.to_f64()
+        let s = sample(points, t)
+        let before = sample(points, std.f64.max(0.0, t-0.001))
+        let after = sample(points, std.f64.min(1.0, t+0.001))
+        let tangent = norm3(minus(after.center, before.center))
+        let guide = if std.f64.abs(tangent.z)>0.95 {p(0.0, 1.0, 0.0)} else {p(0.0, 0.0, 1.0)}
+        let xx = norm3(cross3(tangent, guide))
+        let zz = norm3(cross3(xx, tangent))
+        for i in 0..sides {
+            let u = GTAU*i.to_f64()/sides.to_f64()
+            let normal = plus(times(xx, cs(u)), times(zz, sn(u)))
+            vertex(mut g, plus(s.center, times(normal, s.height)), normal, color, gloss)
+            if row<rows {
+                let a = first+(row*sides.to_u64()+i.to_u64()).to_u32()
+                let b = first+(row*sides.to_u64()+(i+1).to_u64()%sides.to_u64()).to_u32()
+                let c = a+sides.to_u32()
+                let d = b+sides.to_u32()
+                face3(mut g, a, b, c)
+                face3(mut g, b, d, c)
+            }
+        }
+    }
+}
+
+fn loft(mut g: Geo, points: [Station], color: u32, gloss: f64, n: i64, k: i64, axis: i64) {
+    if points.len()<2u64 {
+        return
+    }
+    let sides = positive_i(n, 8, 64)
+    let steps = positive_i(k, 1, 12)
+    let rows = (points.len()-1u64)*steps.to_u64()
+    let first = vert_count(g)
+    for row in 0..=rows {
+        let t = row.to_f64()/rows.to_f64()
+        let s = sample(points, t)
+        let back = sample(points, std.f64.max(0.0, t-0.001))
+        let ahead = sample(points, std.f64.min(1.0, t+0.001))
+        let tangent = minus(ahead.center, back.center)
+        for i in 0..sides {
+            let u = GTAU*i.to_f64()/sides.to_f64()
+            let ca = cs(u)
+            let sa = sn(u)
+            let offset = if axis == 0 {p(0.0, s.height*ca, s.width*sa)} else if axis == 1 {p(s.width*sa, 0.0, s.height*ca)} else {p(s.height*ca, s.width*sa, 0.0)}
+            let deriv = if axis == 0 {p(0.0, -s.height*sa, s.width*ca)} else if axis == 1 {p(s.width*ca, 0.0, -s.height*sa)} else {p(-s.height*sa, s.width*ca, 0.0)}
+            let dh = (ahead.height-back.height)*ca
+            let dw = (ahead.width-back.width)*sa
+            let along = plus(tangent, if axis == 0 {p(0.0, dh, dw)} else if axis == 1 {p(dw, 0.0, dh)} else {p(dh, dw, 0.0)})
+            let normal = cross3(deriv, along)
+            let no = norm3(if dot3(normal, offset)<0.0 {times(normal, -1.0)} else {normal})
+            vertex(mut g, plus(s.center, offset), no, color, gloss)
+            if row<rows {
+                let a = first+(row*sides.to_u64()+i.to_u64()).to_u32()
+                let b = first+(row*sides.to_u64()+(i+1).to_u64()%sides.to_u64()).to_u32()
+                let c = a+sides.to_u32()
+                let d = b+sides.to_u32()
+                face3(mut g, a, b, c)
+                face3(mut g, b, d, c)
+            }
+        }
+    }
+}

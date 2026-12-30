@@ -1,0 +1,186 @@
+// Brasswing
+namespace breezy
+
+const BRASS: u32 = 0xc68b3a
+const GOLD: u32 = 0xe4aa58
+const EDGE: u32 = 0xffd990
+const BRONZE: u32 = 0x81451f
+const DARK: u32 = 0x322119
+const STEEL: u32 = 0x8fadac
+const GLASS: u32 = 0x102c30
+
+struct Artwork {
+    body: Mesh
+    hatch: Mesh
+    left: Mesh
+    right: Mesh
+    drive: Mesh
+    pinion: Mesh
+}
+
+fn bodywork() -> Geo {
+    let g = geo()
+    // The narrow central spine keeps the sides of the gearbox open.
+    let body = [
+        station(-1.23,-0.29,0.0,0.025,0.04), station(-0.98,-0.21,0.0,0.15,0.15),
+        station(-0.62,-0.10,0.0,0.30,0.21), station(-0.38,-0.05,0.0,0.32,0.15),
+        station(0.25,0.06,0.0,0.34,0.15), station(0.54,0.21,0.0,0.30,0.220),
+        station(0.78,0.32,0.0,0.22,0.24), station(0.97,0.36,0.0,0.05,0.07)
+    ]
+    loft(mut g,body,BRONZE,0.61,36,5,0)
+    ball(mut g,p(0.66,0.42,0.0),p(0.385,0.297,0.274),BRASS,0.60,spin(0.0,0.0,0.21),48)
+    let beak = [
+        station(0.86,0.39,0.0,0.075,0.12), station(1.09,0.413,0.0,0.052,0.089),
+        station(1.53,0.42,0.0,0.026,0.039), station(2.04,0.391,0.0,0.003,0.004)
+    ]
+    loft(mut g,beak,BRONZE,0.69,24,5,0)
+    for side in [-1.0f64,1.0] {
+        let eye = p(0.779,0.486,0.237*side)
+        ball(mut g,eye,p(0.083,0.083,0.035),DARK,0.48,flat(),24)
+        ring(mut g,plus(eye,p(0.0,0.0,side*0.028)),0.067,0.009,EDGE,0.66,32,8,0.0,GTAU,flat())
+        ball(mut g,plus(eye,p(0.0,0.0,side*0.029)),p(0.053,0.052,0.027),GLASS,0.92,flat(),24)
+        ball(mut g,plus(eye,p(0.017,0.023,side*0.052)),p(0.014,0.014,0.006),0xe7f8eeu32,0.55,flat(),14)
+        rod(mut g,p(-0.64,0.213,side*0.25),p(0.34,0.305,side*0.25),0.049,0.049,GOLD,0.62,22)
+        rod(mut g,p(-0.62,-0.269,side*0.19),p(0.33,-0.258,side*0.19),0.032,0.032,BRASS,0.56,14)
+        rod(mut g,p(-0.58,-0.27,side*0.19),p(-0.54,0.22,side*0.25),0.033,0.033,BRASS,0.56,14)
+        for axle in [-0.30f64,0.223] {
+            rod(mut g,p(axle,-0.018,side*0.14),p(axle,-0.018,side*0.347),0.036,0.036,BRONZE,0.62,20)
+            ball(mut g,p(axle,-0.018,side*0.346),p(0.039,0.039,0.011),GOLD,0.7,flat(),16)
+        }
+    }
+    for i in -2i32..3i32 {
+        let f = i.to_f64()
+        let length = 2.09-0.12*f*f
+        let feather = [
+            station(-0.79,-0.24,f*0.048,0.052,0.081),
+            station(-1.18,-0.35,f*0.101,0.042,0.101),
+            station(-length+0.19,-0.54,f*0.156,0.029,0.068),
+            station(-length,-0.61,f*0.178,0.009,0.013)
+        ]
+        loft(mut g,feather,if i%2i32 == 0i32 { BRASS } else { GOLD },0.57,16,4,0)
+        rod(mut g,p(-1.05,-0.316,f*0.085),p(-length+0.05,-0.577,f*0.176),0.011,0.004,EDGE,0.6,8)
+    }
+    g
+}
+
+fn side_plate() -> Geo {
+    let g = geo()
+    // Mirrored by conjugating the hinge with a half-turn around Y.
+    ball(mut g,p(0.0,-0.237,0.105),p(0.65,0.332,0.155),BRASS,0.60,spin(0.0,0.0,0.08),44)
+    ball(mut g,p(0.035,-0.213,0.215),p(0.515,0.218,0.059),GOLD,0.65,spin(0.0,0.0,0.08),36)
+    for i in 0..8i32 {
+        let a = GTAU*i.to_f64()/8.0
+        ball(mut g,p(0.55*cs(a),-0.23+0.266*sn(a),0.19),
+            p(0.033,0.033,0.028),EDGE,0.67,flat(),12)
+    }
+    g
+}
+
+fn plumage(side: f64) -> Geo {
+    let g = geo()
+    let leading = [
+        station(0.015,0.0,0.0,0.13,0.078), station(0.09,0.012,side*0.30,0.249,0.072),
+        station(0.09,0.0,side*0.69,0.29,0.058), station(-0.06,0.0,side*1.19,0.232,0.048),
+        station(-0.38,-0.031,side*1.80,0.044,0.014)
+    ]
+    loft(mut g,leading,GOLD,0.68,26,5,2)
+    for i in 0..9i32 {
+        let f = i.to_f64()/8.0
+        let root = 0.16+f*1.35
+        let tip = root+0.10+f*0.69
+        let start = 0.05-0.33*f
+        let tipX = -0.72-0.39*sn(f*2.65)
+        let feather = [
+            station(start,0.0,side*root,0.039,0.052),
+            station(start*0.52+tipX*0.48,0.001,side*(root+(tip-root)*0.60),0.032,0.133),
+            station(tipX+0.14,-0.016,side*(tip-0.058),0.022,0.112),
+            station(tipX,-0.039,side*tip,0.008,0.012)
+        ]
+        loft(mut g,feather,if i%2i32 == 0i32 { BRASS } else { GOLD },0.62,20,5,0)
+        rod(mut g,p(tipX+0.24,0.036,side*(root+(tip-root)*0.50)),
+            p(tipX+0.022,-0.024,side*(tip-0.022)),0.011,0.004,EDGE,0.67,8)
+    }
+    rod(mut g,p(-0.35,0.0,0.0),p(0.31,0.0,0.0),0.083,0.083,BRONZE,0.72,24)
+    g
+}
+
+fn clockwheel(r: f64, teeth: i32, tint: u32) -> Geo {
+    let g = geo()
+    ring(mut g,p(0.0,0.0,0.0),r-0.046,0.040,tint,0.67,72,12,0.0,GTAU,flat())
+    rod(mut g,p(0.0,0.0,-0.060),p(0.0,0.0,0.06),0.073,0.073,tint,0.58,24)
+    for j in 0..4i32 {
+        let a = j.to_f64()*GTAU/4.0
+        block(mut g,p(cs(a)*r*0.50,sn(a)*r*0.50,0.0),
+              p(r*0.82,0.042,0.054),tint,0.68,spin(0.0,0.0,a))
+    }
+    for j in 0..teeth {
+        let a = j.to_f64()*GTAU/teeth.to_f64()
+        block(mut g,p(cs(a)*r,sn(a)*r,0.0),
+              p(0.065,0.043,0.076),tint,0.61,spin(0.0,0.0,a))
+    }
+    g
+}
+
+fn sculpt() -> Artwork needs { GL } {
+    Artwork {
+        body: upload(bodywork(),true), hatch: upload(side_plate(),true)
+        left: upload(plumage(-1.0),true), right: upload(plumage(1.0),true)
+        drive: upload(clockwheel(0.296,18,EDGE),true)
+        pinion: upload(clockwheel(0.197,12,STEEL),true)
+    }
+}
+
+fn action_title(zh: bool, expanded: bool) -> str {
+    if expanded { tr(zh,"Fold wings","收起翅膀") } else { tr(zh,"Open wings","展开翅膀") }
+}
+
+fn lens(view: Screen, split: f64) -> Shot {
+    let zoom = (1.33-0.54*view.compact)/(1.0+(0.25-0.14*view.compact)*split)
+    shot(0.28,0.37,-0.12-0.13*view.compact,1.54+0.22*view.compact+0.29*split,zoom)
+}
+
+fn shoulder(side: f64) -> P { p(-0.15,0.235,0.238*side) }
+
+fn wing_pose(side: f64, spread: f64) -> Transform {
+    xform(shoulder(side),spin(-side*(0.22+0.47*spread),
+                             -side*(1.32-1.03*spread),0.07*spread))
+}
+
+fn phase(t: f64, ratio: f64) -> f64 { periodic(t*1.86*ratio,GTAU) }
+
+fn pose(mut parts: Vec<Instance>, art: Artwork, t: f64, split: f64) {
+    let idle = 1.0-split
+    let bird = xform(p(0.0,1.52+0.042*sn(t*1.84)*idle,0.0),spin(0.025*sn(t)*idle,0.0,0.11))
+    place(mut parts,art.body,bird,0,true)
+    for side in [-1.0f64,1.0] {
+        let assembly = if side > 0.0 { art.right } else { art.left }
+        let wing = wing_pose(side,split)
+        place(mut parts,assembly,compose(bird,wing),0,true)
+        let plate = compose(xform(shoulder(side),spin(-side*2.29*split,0.0,0.0)),
+                            xform(p(0.07,0.0,0.0),spin(0.0,if side > 0.0 {0.0} else {GPI},0.0)))
+        place(mut parts,art.hatch,compose(bird,plate),0,true)
+        let axle = xform(p(-0.30,-0.018,0.271*side),spin(0.0,0.0,phase(t,1.0)))
+        let follower = xform(p(0.223,-0.018,0.271*side),spin(0.0,0.0,0.13-phase(t,1.5)))
+        place(mut parts,art.drive,compose(bird,axle),0,true)
+        place(mut parts,art.pinion,compose(bird,follower),0,true)
+    }
+}
+
+test "wing roots stay pinned through the full unfolding arc" {
+    for side in [-1.0f64,1.0] {
+        let closed = wing_pose(side,0.0)
+        let open = wing_pose(side,1.0)
+        let middle = wing_pose(side,0.5)
+        assert length3(minus(open.origin,closed.origin)) < 0.0001
+        assert length3(minus(middle.origin,closed.origin)) < 0.0001
+        let tip = p(-0.9,0.0,side*2.0)
+        assert side*world_point(open,tip).z > side*world_point(middle,tip).z
+        assert side*world_point(middle,tip).z > side*world_point(closed,tip).z
+    }
+}
+
+test "clockwheel meshes have valid indexed faces" {
+    let wheel = clockwheel(0.296,18,EDGE)
+    assert wheel.indices.len()%3u64 == 0u64
+    for index in wheel.indices { assert index < vert_count(wheel) }
+}

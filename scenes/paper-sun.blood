@@ -1,0 +1,35 @@
+// Paper Sun
+namespace breezy
+
+// Give each rigid part a mesh. Y is up and X points to the right.
+struct Artwork { hub: Mesh, blade: Mesh }
+
+// Build the geometry once. This mesh is reused for all twelve rays.
+fn sculpt() -> Artwork needs { GL } {
+    let center = geo()
+    ball(mut center,p(0.0,0.0,0.0),p(0.59,0.59,0.36),0xffae2eu32,0.4,flat(),40)
+    let blade = geo()
+    ball(mut blade,p(0.0,0.0,0.0),p(0.16,0.46,0.09),0xff5639u32,0.3,flat(),20)
+    Artwork { hub:upload(move center,true), blade:upload(move blade,true) }
+}
+
+// Leave room in the frame as the rays spread out.
+fn lens(view: Screen, split: f64) -> Shot {
+    shot(0.15,0.12,0.0,1.5,1.08/(1.0+0.34*split))
+}
+
+fn action_title(zh: bool, expanded: bool) -> str {
+    if expanded { tr(zh,"Gather rays","收拢光芒") } else { tr(zh,"Spread rays","散开光芒") }
+}
+
+// The player supplies a clock in seconds and an eased separation in [0, 1].
+fn pose(mut parts: Vec<Instance>, art: Artwork, t: f64, split: f64) {
+    let center = translation(0.0,1.5,0.0)
+    place(mut parts,art.hub,center,0,true)
+    for i in 0..12i32 {
+        let angle = i.to_f64()*GTAU/12.0 + 0.28*t
+        let turn = compose(center,rotation(0.0,0.0,angle))
+        let ray = translation(0.0,1.10+0.56*split,0.16*sn(3.0*angle+t))
+        place(mut parts,art.blade,compose(turn,ray),0,true)
+    }
+}

@@ -1,0 +1,25 @@
+namespace breezy
+
+test "music tempo follows wheel speed and stays bounded" {
+    assert tempo(-1.0) == 72.0
+    assert tempo(36.0) == 153.0
+    assert tempo(40.0) == 153.0
+    assert tempo(17.0) > tempo(8.0)
+    assert std.f64.abs(pitch(12.0)-2.0) < 0.000001
+}
+
+test "all twelve sound buffers are audible and taper to zero" {
+    for id in 0..12i32 {
+        let voice = synthesize(id)
+        assert voice.len() > 1200u64
+        assert voice[0] == 0.0f32
+        assert std.f32.abs(voice[voice.len()-1u64]) < 0.001f32
+        let energy = 0.0
+        for sample in voice {
+            assert std.f32.is_finite(sample)
+            assert std.f32.abs(sample) <= 1.0f32
+            energy += sample.to_f64()*sample.to_f64()
+        }
+        assert energy > 0.5
+    }
+}

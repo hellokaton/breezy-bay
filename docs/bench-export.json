@@ -1,0 +1,77 @@
+{
+  "system": "Linux",
+  "viewport": [
+    1280,
+    720
+  ],
+  "dpr": 1,
+  "seconds": 1.0,
+  "warmup": 1.0,
+  "html_bytes": 248220,
+  "gzip_bytes": 155269,
+  "sha256": "026959fe838dbaf0e7aeadb9ceabb27ee67425f475d55a07174f42804c63e9cf",
+  "runs": [
+    {
+      "time_s": 1.004,
+      "draws": 0,
+      "callbacks": 0,
+      "fps": 0,
+      "p95_interval_ms": null,
+      "presentation_events": 0,
+      "cpu_cores": 0.0,
+      "gfx_ms_per_s": 0.0,
+      "case": "paused",
+      "canvas": [
+        1280,
+        720
+      ],
+      "pss_mib": 385.0,
+      "blank_mib": 326.1,
+      "requests": 1,
+      "png_bytes": 1442734,
+      "round": 1
+    },
+    {
+      "time_s": 1.005,
+      "draws": 0,
+      "callbacks": 0,
+      "fps": 0,
+      "p95_interval_ms": null,
+      "presentation_events": 0,
+      "cpu_cores": 0.0,
+      "gfx_ms_per_s": 0.0,
+      "case": "paused",
+      "canvas": [
+        1280,
+        720
+      ],
+      "pss_mib": 383.6,
+      "blank_mib": 327.6,
+      "requests": 1,
+      "png_bytes": 1442734,
+      "round": 2
+    },
+    {
+      "time_s": 1.004,
+      "draws": 0,
+      "callbacks": 0,
+      "fps": 0,
+      "p95_interval_ms": null,
+      "presentation_events": 0,
+      "cpu_cores": 0.0,
+      "gfx_ms_per_s": 0.0,
+      "case": "paused",
+      "canvas": [
+        1280,
+        720
+      ],
+      "pss_mib": 388.2,
+      "blank_mib": 327.1,
+      "requests": 1,
+      "png_bytes": 1442734,
+      "round": 3
+    }
+  ],
+  "chromium": "159.0.8154.6",
+  "renderer": "ANGLE (AMD, Vulkan 1.4.318 (AMD Radeon 890M (RADV GFX1150) (0x0000150E)), radv-25.2.8)"
+}

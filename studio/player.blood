@@ -1,0 +1,189 @@
+namespace breezy
+
+// The studio reuses the ride's mesh, camera, input and WebGL code. A scene
+// supplies just Artwork, sculpt(), lens(), pose() and action_title().
+struct Player {
+    art: Artwork
+    painter: Painter
+    parts: Vec<Instance>
+    view: Director
+    size: Screen
+    dpi: f64
+    motion: bool
+    paused: bool
+    last: f64
+    seconds: f64
+    rate: f64
+    wire: bool
+    expanded: bool
+    reveal: f64
+    split: f64
+    dusk: bool
+    warmth: f64
+    zh: bool
+    photo: bool
+}
+
+fn refresh(a: Player) needs { Web } {
+    let zh = a.zh
+    attr("stage","data-paused",yes(a.paused))
+    attr("wire","aria-pressed",yes(a.wire))
+    attr("expand","aria-pressed",yes(a.expanded))
+    attr("dusk","aria-pressed",yes(a.dusk))
+    tip("pause", if a.paused { tr(zh,"Play (Space)","播放（空格）") } else { tr(zh,"Pause (Space)","暂停（空格）") })
+    label("expand-label",action_title(zh,a.expanded))
+    label("sky-label",if a.dusk {tr(zh,"Day","白天")} else {tr(zh,"Sunset","日落")})
+    Web.value(std.bytes.of_str("speed"),a.rate*100.0)
+    let pct = (a.rate*100.0+0.5).to_i32()
+    label("value","$pct%")
+}
+
+fn reset_view(mut a: Player) {
+    a.view.goal = lens(a.size,0.0)
+    a.view.settle = 1.6
+    a.view.preset = 0
+}
+
+fn app_init(w: i32, h: i32, dpi: f64, reduced: bool, shaders: Shaders) -> u64 needs { GL, Web } {
+    let s = screen(w,h,dpi,1.0)
+    Web.size(s.px,s.py)
+    let paint = painter_init(s,shaders)
+    if !paint.ready { return 0u64 }
+    let view = director(s)
+    view.frame = lens(s,0.0)
+    view.goal = view.frame
+    let split = starts_with("parts","1")
+    let wire = starts_with("wire","1")
+    let dusk = starts_with("sky","sunset")
+    let a = Player {
+        art:sculpt(), painter:move paint, parts:[], view:move view, size:s, dpi
+        motion:!reduced, paused:reduced, last:0.0, seconds:0.0, rate:1.0
+        wire, expanded:split, reveal:if wire {1.0} else {0.0}, split:if split {1.0} else {0.0}
+        dusk, warmth:if dusk {1.0} else {0.0}, zh:Web.language(), photo:false
+    }
+    refresh(a)
+    std.hot.box_new(move a)
+}
+
+fn app_restore(handle: u64, shaders: Shaders) -> bool needs { GL } {
+    let .Some(a) = std.hot.try_box_take<Player>(handle) else { return false }
+    a.painter = painter_init(a.size,shaders)
+    let ready = a.painter.ready
+    if ready {
+        a.art = sculpt()
+        a.parts.clear()
+        a.view.first = no_finger()
+        a.view.second = no_finger()
+    }
+    let _ = std.hot.try_box_put(handle,move a)
+    ready
+}
+
+fn toggle_step(x: f64, on: bool, dt: f64) -> f64 {
+    saturate(x+(if on {dt} else {-dt}))
+}
+
+fn changing(t: f64, on: bool) -> bool { if on { t < 1.0 } else { t > 0.0 } }
+
+@export("bay_frame")
+pub fn bay_frame(handle: u64, now: f64, w: i32, h: i32, dpi: f64) -> i32 needs { GL, Web } {
+    let .Some(a) = std.hot.try_box_take<Player>(handle) else { return 0 }
+    if a.size.width != w || a.size.height != h || a.dpi != dpi {
+        a.size = screen(w,h,dpi,1.0)
+        a.dpi = dpi
+        Web.size(a.size.px,a.size.py)
+        if a.view.preset >= 0 { reset_view(mut a) }
+    }
+    let dt = if a.last == 0.0 {0.0} else {std.f64.clamp((now-a.last)*0.001,0.0,0.1)}
+    a.last = now
+    if !a.paused { a.seconds += dt*a.rate }
+    direct(mut a.view,dt,!a.motion)
+    let step = if a.motion {dt*1.39} else {1.0}
+    a.split = toggle_step(a.split,a.expanded,step)
+    a.reveal = toggle_step(a.reveal,a.wire,step)
+    a.warmth = toggle_step(a.warmth,a.dusk,step)
+    let spread = smooth_unit(a.split)
+    let q = a.view.frame
+    // Apply the scene's change in framing without losing the visitor's orbit.
+    let home = lens(a.size,0.0)
+    let target = lens(a.size,spread)
+    q.zoom *= target.zoom/home.zoom
+    q.x += target.x-home.x
+    q.y += target.y-home.y
+    q.yaw += target.yaw-home.yaw
+    q.pitch += target.pitch-home.pitch
+    let pic = Picture {
+        camera:orbit(a.size,q), sun:time_of_day(a.warmth), screen:a.size
+        time:a.seconds, distance:a.seconds, breeze:a.rate, flutter:0.0
+        wire:a.reveal, bell:0.0, tower:p(0.0,0.0,0.0), boat:p(0.0,0.0,0.0)
+        route:spread, space:0.0, orbit_angle:0.0
+    }
+    a.parts.clear()
+    pose(mut a.parts,a.art,a.seconds,spread)
+    render(a.painter,a.parts,pic)
+    if a.photo {
+        Web.picture(std.bytes.of_str("Blood-Scene.png"))
+        a.photo = false
+    }
+    let again = !a.paused || a.view.settle > 0.0 || changing(a.reveal,a.wire)
+        || changing(a.split,a.expanded) || changing(a.warmth,a.dusk)
+    let _ = std.hot.try_box_put(handle,move a)
+    if again {1} else {0}
+}
+
+fn studio_key(code: i32) -> i32 {
+    match code {
+        32 => 1
+        80 => 4
+        76 => 5
+        87 => 6
+        88 => 7
+        82 => 8
+        _ => 0
+    }
+}
+
+@export("bay_event")
+pub fn bay_event(handle: u64, tag: i32, code: i32, x: f64, y: f64, stamp: f64) -> i32 needs { Web } {
+    let .Some(a) = std.hot.try_box_take<Player>(handle) else {return 0}
+    let handled = 1i32
+    if tag == 0 || tag == 6 {
+        let action = if tag == 0 {code} else {studio_key(code)}
+        if action == 0 { handled = 0 }
+        else if tag == 0 || x < 0.5 {
+            if action == 1 {
+                a.paused = !a.paused
+                a.last = 0.0
+            }
+            if action == 4 { a.photo = true }
+            if action == 5 { a.dusk = !a.dusk }
+            if action == 6 { a.wire = !a.wire }
+            if action == 7 { a.expanded = !a.expanded }
+            if action == 8 { reset_view(mut a) }
+            if action == 9 {
+                a.rate = std.f64.clamp(x/100.0,0.1,2.0)
+                a.paused = false
+            }
+            if action == 19 {
+                a.zh = !a.zh
+                Web.localize(a.zh,true)
+            }
+            refresh(a)
+        }
+    } else if tag >= 1 && tag <= 3 {
+        gesture(mut a.view,a.size,tag,code,x,y)
+    } else if tag == 4 {
+        let step = if code == 1 { 16.0 } else if code == 2 { 120.0 } else { 1.0 }
+        dolly(mut a.view,std.f64.exp(std.f64.clamp(-0.00135*x*step,-0.43,0.43)))
+    } else if tag == 5 { reset_view(mut a) }
+    else if tag == 8 { a.last = 0.0 }
+    let _ = std.hot.try_box_put(handle,move a)
+    handled
+}
+
+test "parts can be reassembled in mid-transition" {
+    assert toggle_step(0.95,true,0.12) == 1.0
+    assert toggle_step(0.02,false,0.2) == 0.0
+    assert changing(0.25,false)
+    assert !changing(1.0,true)
+}

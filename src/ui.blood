@@ -1,0 +1,26 @@
+namespace breezy
+
+// DOM messages have small integer IDs. Both buttons and keyboard shortcuts
+// use the same actions so the scene never depends on HTML presentation.
+fn attr(id: str, key: str, value: str) needs { Web } {
+    Web.attr(std.bytes.of_str(id),std.bytes.of_str(key),std.bytes.of_str(value))
+}
+
+fn label(id: str, value: str) needs { Web } {
+    Web.text(std.bytes.of_str(id),std.bytes.of_str(value))
+}
+
+fn tip(id: str, value: str) needs { Web } {
+    attr(id,"aria-label",value)
+    attr(id,"title",value)
+}
+
+fn yes(value: bool) -> str { if value { "true" } else { "false" } }
+
+fn tr(zh: bool, english: str, chinese: str) -> str {
+    if zh { chinese.clone() } else { english.clone() }
+}
+
+fn starts_with(key: str, value: str) -> bool needs { Web } {
+    Web.query(std.bytes.of_str(key),std.bytes.of_str(value))
+}

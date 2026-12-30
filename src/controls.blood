@@ -1,0 +1,263 @@
+namespace breezy
+
+fn copy_labels(zh: bool) needs { Web } {
+    attr("copy-result","data-success",tr(zh,"Copied","已复制"))
+    attr("copy-result","data-manual",tr(zh,"Select and copy","请手动复制"))
+    label("copy-result",tr(zh,"Copy prompt","复制提示词"))
+}
+
+fn view_name(n: i32, zh: bool) -> str {
+    if zh {
+        return match n {
+            0 => "跟拍"
+            1 => "侧面"
+            2 => "特写"
+            3 => "脚踏"
+            4 => "追拍"
+            5 => "俯瞰"
+            _ => "环绕"
+        }
+    }
+    match n {
+        0 => "Follow"
+        1 => "Side"
+        2 => "Portrait"
+        3 => "Pedals"
+        4 => "Chase"
+        5 => "Above"
+        _ => "Orbit"
+    }
+}
+
+fn display_speed(mut a: App) needs { Web } {
+    let speed = (a.state.speed*3.6+0.5).to_i32()
+    if a.shown != speed {
+        label("speed","$speed")
+        a.shown = speed
+    }
+}
+
+fn landing(mut a: App) needs { Web } {
+    if starts_with("scene","fuji") {
+        a.destination = 1
+        a.route = 1.0
+    } else if starts_with("scene","orbit") {
+        a.destination = 2
+        a.space = 1.0
+    }
+    if starts_with("sky","sunset") { a.sky = 1 }
+    if starts_with("sky","night") { a.sky = 2 }
+    a.climate = a.sky.to_f64()
+    if starts_with("wire","1") {
+        a.wire = 1.0
+        a.lines = true
+    }
+    if starts_with("tour","1") && !a.reduced { action(mut a,14,0.0) }
+    if starts_with("remix","1") { menu(mut a,2) }
+}
+
+fn show_controls(a: App) needs { Web } {
+    let zh = a.zh
+    let riding = !a.paused
+    let view = a.director.preset
+    let route = a.destination
+    let sky = a.sky
+    let tour = a.director.tour >= 0.0
+    attr("stage","data-paused",yes(a.paused))
+    attr("stage","data-eco",yes(a.eco))
+    attr("eco","aria-pressed",yes(a.eco))
+    attr("stage","data-route","$route")
+    attr("stage","data-light","$sky")
+    attr("stage","data-tour",yes(tour))
+    attr("stage","data-menu",if a.panel == 1 { "views" } else if a.panel == 2 { "remix" } else { "none" })
+    attr("views","aria-expanded",yes(a.panel == 1))
+    attr("coast","aria-pressed",yes(a.coast_on))
+    attr("beat","aria-pressed",yes(a.band.enabled))
+    tip("beat",if a.band.enabled { tr(zh,"Mute the ride (S)","关闭声音 (S)") } else { tr(zh,"Play the cycling beat (S)","开启骑行节拍 (S)") })
+    if !a.band.enabled { label("beat-text",tr(zh,"Play beat","开启声音")) }
+    else if a.paused { label("beat-text",tr(zh,"Paused","已暂停")) }
+    else if a.band.tempo == 0 { label("beat-text",if a.state.speed*3.6 < 0.4 { tr(zh,"At rest","已停车") } else { tr(zh,"Coasting","滑行中") }) }
+    attr("wire","aria-pressed",yes(a.lines))
+    tip("pause",if riding { tr(zh,"Pause ride (Space)","暂停骑行（空格）") } else { tr(zh,"Play ride (Space)","继续骑行（空格）") })
+    tip("coast",if a.coast_on { tr(zh,"Start pedaling (C)","继续蹬车 (C)") } else { tr(zh,"Coast without pedaling (C)","停止蹬车，滑行 (C)") })
+    tip("wire",if a.lines { tr(zh,"Show full color (W)","恢复彩色 (W)") } else { tr(zh,"Reveal wireframe (W)","显示线框 (W)") })
+    tip("light",if sky == 0 { tr(zh,"Ride at sunset (L)","切换到日落 (L)") } else if sky == 1 { tr(zh,"Ride at night (L)","切换到夜晚 (L)") } else { tr(zh,"Ride in daylight (L)","切换到白天 (L)") })
+    label("camera-name",if tour { tr(zh,"Tour","巡游") } else { view_name(view,zh) })
+    attr("bay-route","aria-pressed",yes(route == 0))
+    attr("fuji-route","aria-pressed",yes(route == 1))
+    attr("planet-route","aria-pressed",yes(route == 2))
+    label("tour-label",if tour { tr(zh,"Exit tour","退出巡游") } else { tr(zh,"Watch the tour","看 22 秒巡游") })
+    attr("tour","aria-pressed",yes(tour))
+    for i in 0..6i32 { attr("mode-$i","aria-pressed",yes(!tour && i==view)) }
+    Web.value(std.bytes.of_str("pace"),a.target)
+}
+
+fn stop_tour(mut a: App) {
+    if a.director.tour < 0.0 { return }
+    a.director.tour = -1.0
+    a.director.preset = -1
+    a.director.goal = a.director.frame
+    a.director.settle = 0.0
+    a.sky = (a.climate+0.5).to_i32()
+    a.destination = if a.space > 0.5 { 2 } else { (a.route+0.5).to_i32() }
+    a.lines = a.wire >= 0.5
+}
+
+fn ring_bell(mut a: App) needs { Web } {
+    a.chime = 0.001
+    attr("bell","data-ring","true")
+    chime(mut a.band)
+}
+
+fn menu(mut a: App, which: i32) needs { Web } {
+    if a.panel == which { return }
+    if which == 2 || a.panel == 2 {
+        Web.modal(std.bytes.of_str("remix"),which == 2)
+        copy_labels(a.zh)
+        a.last = 0.0
+    }
+    a.panel = which
+}
+
+fn action(mut a: App, code: i32, value: f64) needs { Web } {
+    if code == 19 {
+        a.zh = !a.zh
+        Web.localize(a.zh,true)
+        copy_labels(a.zh)
+        show_controls(a)
+        return
+    }
+    if a.panel == 2 && code != 13 && code != 12 { return }
+    if code == 12 {
+        Web.copy(std.bytes.of_str("prompt"),std.bytes.of_str("copy-result"))
+        return
+    }
+    if code == 11 {
+        menu(mut a,2)
+    } else if code == 7 {
+        let next: i32 = if a.panel == 1 { 0 } else { 1 }
+        menu(mut a,next)
+    } else {
+        menu(mut a,0)
+    }
+    if code == 2 || code == 5 || code == 6 || code == 9 || code == 10 || (code >= 16 && code <= 25) {
+        stop_tour(mut a)
+    }
+    if code == 1 {
+        a.paused = !a.paused
+        a.last = 0.0
+    } else if code == 2 {
+        a.coast_on = !a.coast_on
+        if !a.coast_on && a.target < 1.0 { a.target = 17.0 }
+        a.paused = false
+    } else if code == 3 { ring_bell(mut a) }
+    else if code == 4 { a.photo = true }
+    else if code == 5 { a.sky = (a.sky+1)%3 }
+    else if code == 6 { a.lines = !a.lines }
+    else if code == 8 { Web.fullscreen() }
+    else if code == 9 {
+        a.target = std.f64.clamp(value,0.0,36.0)
+        a.coast_on = false
+        a.paused = false
+    } else if code == 10 || (code >= 16 && code <= 18) {
+        a.destination = if code == 10 { (a.destination+1)%3 } else { code-16 }
+        focus(mut a.director,a.screen,0)
+    } else if code == 14 {
+        if a.director.tour >= 0.0 {
+            stop_tour(mut a)
+            focus(mut a.director,a.screen,0)
+        } else {
+            a.director.tour = 0.0
+            a.last = 0.0
+            a.paused = false
+            a.coast_on = false
+            a.target = 17.0
+            a.sky = 0
+            a.destination = 0
+            a.lines = false
+        }
+    } else if code == 15 {
+        if a.band.enabled {
+            a.band.enabled = false
+            a.band.muted = true
+        } else if prepare(mut a.band) {
+            a.band.enabled = true
+            a.band.muted = false
+            a.paused = false
+            a.last = 0.0
+        } else {
+            label("beat-text",tr(a.zh,"Unavailable","声音不可用"))
+            return
+        }
+    } else if code == 26 {
+        a.eco = !a.eco
+        a.dpi = 0.0
+        a.next_draw = 0.0
+    } else if code >= 20 && code <= 25 {
+        focus(mut a.director,a.screen,code-20)
+    }
+    let running = !a.paused && a.panel != 2
+    rhythm_running(mut a.band,running)
+    show_controls(a)
+}
+
+fn shortcut(key: i32) -> i32 {
+    match key {
+        32 => 1
+        67 => 2
+        66 => 3
+        80 => 4
+        76 => 5
+        87 => 6
+        86 => 7
+        70 => 8
+        82 => 10
+        79 => 18
+        77 => 11
+        27 => 13
+        84 => 14
+        83 => 15
+        69 => 26
+        48 => 20
+        _ => if key >= 49 && key <= 54 { key-29 } else { 0 }
+    }
+}
+
+fn input(mut a: App, tag: i32, code: i32, x: f64, y: f64) -> i32 needs { Web } {
+    if tag == 9 { copy_labels(a.zh) }
+    else if tag == 0 { action(mut a,code,x) }
+    else if tag == 6 {
+        if (code == 37 || code == 39) && a.panel != 2 {
+            let step = if code == 37 { -1.0 } else { 1.0 }
+            let goal = a.target+step
+            action(mut a,9,goal)
+            return 1
+        }
+        let cmd = shortcut(code)
+        if cmd == 0 || (a.panel == 2 && code != 27) { return 0 }
+        if x < 0.5 {
+            if cmd == 13 && a.panel == 0 && a.director.tour >= 0.0 { action(mut a,14,0.0) }
+            else { action(mut a,cmd,0.0) }
+        }
+    } else if tag >= 1 && tag <= 3 {
+        if tag == 1 { attr("stage","data-touched","true") }
+        if tag == 1 && a.panel != 0 { action(mut a,13,0.0) }
+        let initial = a.director.preset
+        let tour = a.director.tour >= 0.0
+        if tag == 2 { stop_tour(mut a) }
+        gesture(mut a.director,a.screen,tag,code,x,y)
+        if initial != a.director.preset || (tour && tag == 2) { show_controls(a) }
+    } else if tag == 4 {
+        stop_tour(mut a)
+        let factor = if code == 1 { 16.0 } else if code == 2 { 120.0 } else { 1.0 }
+        dolly(mut a.director,std.f64.exp(std.f64.clamp(-0.00135*x*factor,-0.43,0.43)))
+        show_controls(a)
+    } else if tag == 5 { action(mut a,20,0.0) }
+    else if tag == 7 && a.panel != 0 { action(mut a,13,0.0) }
+    else if tag == 8 {
+        a.last = 0.0
+        let resume = code == 0 && !a.paused && a.panel != 2
+        rhythm_running(mut a.band,resume)
+    }
+    1
+}

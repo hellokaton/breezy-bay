@@ -1,0 +1,33 @@
+namespace breezy
+
+test "opposite pedals share a crank center" {
+    let stance = pose(0.0, INITIAL_SPEED, INITIAL_CRANK, 1.0)
+    assert std.f64.abs(stance.near.pedal_x + stance.far.pedal_x - 2.0 * CRANK_X) < 0.000000001
+    assert std.f64.abs(stance.near.pedal_y + stance.far.pedal_y - 2.0 * CRANK_Y) < 0.000000001
+}
+
+test "one second at cruise covers the correct distance" {
+    let (speed, distance) = drive(INITIAL_SPEED, INITIAL_SPEED, 1.0)
+    assert std.f64.abs(speed - INITIAL_SPEED) < 0.000000001
+    assert std.f64.abs(distance - 17.0 / 3.6) < 0.000000001
+}
+
+test "freewheeling stops pedaling before the wheels stop" {
+    let state = initial_state()
+    advance(mut state, 0.75, 17.0, 1)
+    assert state.crank == INITIAL_CRANK
+    assert state.wheel != INITIAL_WHEEL
+    assert state.speed < INITIAL_SPEED
+    assert state.speed > 0.0
+}
+
+test "support foot settles on the ground when braking" {
+    let state = initial_state()
+    advance(mut state, 3.0, 0.0, 0)
+    assert state.speed == 0.0
+    assert state.support > 0.99
+    assert state.distance > 0.0
+    advance(mut state, 1.0, 17.0, 0)
+    assert state.speed > 0.0
+    assert state.support < 0.01
+}

@@ -1,0 +1,127 @@
+namespace breezy
+
+// Camera interpolation, multi-touch gestures and the continuous guided ride.
+struct Finger {
+    id: i32
+    x: f64
+    y: f64
+}
+
+fn no_finger() -> Finger { Finger { id:-1, x:0.0, y:0.0 } }
+
+struct Director {
+    frame: Shot
+    goal: Shot
+    preset: i32
+    first: Finger
+    second: Finger
+    settle: f64
+    tour: f64
+}
+
+fn director(s: Screen) -> Director {
+    let q = framing(s,0)
+    Director {
+        frame:q, goal:q, preset:0, first:no_finger(), second:no_finger(), settle:0.0, tour:-1.0
+    }
+}
+
+fn focus(mut d: Director, s: Screen, preset: i32) {
+    d.preset = preset
+    d.goal = framing(s,preset)
+    d.settle = 1.65
+    d.tour = -1.0
+}
+
+fn dolly(mut d: Director, zoom: f64) {
+    d.goal.zoom = std.f64.clamp(d.goal.zoom*zoom,0.64,2.86)
+    d.preset = -1
+    d.settle = 1.45
+}
+
+fn pinch_span(d: Director) -> f64 {
+    let x = d.first.x-d.second.x
+    let y = d.first.y-d.second.y
+    std.f64.max(12.0,std.f64.sqrt(x*x+y*y))
+}
+
+fn gesture(mut d: Director, s: Screen, tag: i32, id: i32, x: f64, y: f64) {
+    if tag == 1 {
+        if d.first.id < 0 { d.first = Finger { id,x,y } }
+        else if d.second.id < 0 && d.first.id != id { d.second = Finger { id,x,y } }
+        return
+    }
+    if tag == 3 {
+        if d.first.id == id {
+            d.first.id = d.second.id
+            d.first.x = d.second.x
+            d.first.y = d.second.y
+            d.second = no_finger()
+        } else if d.second.id == id { d.second = no_finger() }
+        return
+    }
+    if id != d.first.id && id != d.second.id { return }
+    let old = pinch_span(d)
+    let dx = x-d.first.x
+    let dy = y-d.first.y
+    if id == d.first.id {
+        d.first.x = x
+        d.first.y = y
+    } else {
+        d.second.x = x
+        d.second.y = y
+    }
+    if d.second.id >= 0 {
+        let change = pinch_span(d)/old
+        dolly(mut d,change)
+    } else {
+        let width = std.f64.max(320.0,std.f64.min(980.0,s.width.to_f64()))
+        d.goal.yaw = wrap(d.goal.yaw-dx*4.28/width+GPI)-GPI
+        d.goal.pitch = std.f64.clamp(d.goal.pitch+dy*2.57/width,-0.035,1.25)
+        d.preset = -1
+        d.settle = 1.45
+    }
+}
+
+fn direct(mut d: Director, dt: f64, reduced: bool) {
+    if d.settle <= 0.0 { return }
+    let time = if d.preset < 0 { 0.066 } else { 0.159 }
+    d.settle -= dt
+    if d.settle <= 0.0 || reduced {
+        d.settle = 0.0
+        d.frame = d.goal
+    } else {
+        d.frame = shot_mix(d.frame,d.goal,1.0-std.f64.exp(-dt/time))
+    }
+}
+
+// A single 22-second take. The same lens and transforms are used for live input.
+fn tour_shot(s: Screen, t: f64) -> Shot {
+    let follow = framing(s,0)
+    let pedal = framing(s,3)
+    let face = framing(s,2)
+    let wide = shot(0.365,0.209,0.0,1.46,0.993)
+    let q = shot_mix(follow,shot(0.089,0.082,0.0,1.512,1.051),smooth(0.0,1.65,t))
+    q = shot_mix(q,pedal,smooth(1.65,2.967,t))
+    q = shot_mix(q,wide,smooth(3.81,5.86,t))
+    q = shot_mix(q,face,smooth(6.2,7.73,t))
+    q = shot_mix(q,follow,smooth(8.22,9.91,t))
+    q = shot_mix(q,shot(0.185,0.102,0.0,1.474,1.027),smooth(10.0,12.9,t))
+    shot_mix(q,follow,smooth(12.9,16.4,t))
+}
+
+fn tour_light(t: f64) -> f64 {
+    (smooth(7.7,9.5,t)+smooth(10.1,11.6,t))*(1.0-smooth(12.3,14.6,t))
+}
+
+fn tour_wire(t: f64) -> f64 {
+    smooth(3.06,4.38,t)*(1.0-smooth(5.41,6.79,t))
+}
+
+fn tour_space(t: f64) -> f64 {
+    smooth(15.40,17.81,t)*(1.0-smooth(19.87,21.98,t))
+}
+
+fn tour_route(t: f64) -> f64 {
+    smooth(12.25,13.65,t)*(1.0-smooth(15.7,16.78,t))
+}

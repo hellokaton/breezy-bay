@@ -1,0 +1,64 @@
+@font-face{font-family:Display;src:url(fonts/bay-display.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Round;src:url(fonts/nunito.woff2) format("woff2");font-weight:800;font-display:swap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--ink:#132d45;--paper:#fffbed;--red:#db4025;--gap:clamp(16px,3.3vw,64px);color:var(--ink);font:800 15px/1.2 Round,system-ui,sans-serif}
+body,main,canvas{position:fixed;inset:0;margin:0;width:100%;height:100%;overflow:hidden;user-select:none}
+body{background:#b3dbec}
+canvas{cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+button,input,#github{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button,#github{display:flex;align-items:center;justify-content:center;border:0;border-radius:32px;padding:0 17px;min-height:42px;white-space:nowrap}
+button,#github,.dock,#problem,#boot,noscript{background:var(--paper);box-shadow:0 3px 12px #132a4427}
+button:hover{background:white}
+button:active{transform:scale(.95)}
+button[aria-pressed=true]{color:#88f4ff;background:var(--ink)}
+button:focus-visible,input:focus-visible,#github:focus-visible{outline:3px solid #145cb3;outline-offset:2px}
+header,footer,.tools,.dock,nav{display:flex;align-items:center;gap:9px}
+header{position:absolute;left:var(--gap);right:var(--gap);top:max(22px,env(safe-area-inset-top),3.8vh);justify-content:space-between;pointer-events:none}
+h1{font:400 clamp(33px,4.6vw,78px)/1 Display,system-ui,sans-serif;color:var(--paper);margin:0;transform:rotate(-5deg);text-shadow:0 .06em var(--ink),0 .1em .16em #17253559;-webkit-text-stroke:.045em var(--ink);paint-order:stroke fill;max-width:56%;overflow-wrap:anywhere}
+nav{pointer-events:auto}
+#github{color:var(--paper);background:var(--ink);gap:8px;text-decoration:none}
+#github svg{width:21px;height:21px}
+#github:hover{background:#225475}
+#language{min-width:44px;padding-inline:11px;font-size:13px}
+footer{position:absolute;bottom:max(20px,env(safe-area-inset-bottom),3.6vh);right:var(--gap);left:var(--gap);justify-content:space-between;pointer-events:none}
+.tools,.dock{pointer-events:auto}
+.dock{padding:8px 23px 8px 8px;border-radius:40px;gap:15px}
+#pause,#expand{background:var(--red);color:white}
+#expand{min-width:110px}
+#pause{width:44px;height:44px;padding:11px}
+#pause svg{width:22px;fill:currentColor}
+[data-paused=true] .stop,[data-paused=false] .play{display:none}
+#value{min-width:44px;display:inline-block;text-align:right}
+#speed{appearance:none;-webkit-appearance:none;--fill:47%;background:linear-gradient(90deg,var(--red) var(--fill),#dadaca var(--fill)) center/100% 5px no-repeat;width:140px;height:38px;touch-action:pan-y}
+#speed::-webkit-slider-thumb{appearance:none;width:18px;height:18px;background:var(--red);border-radius:50%}
+#speed::-moz-range-thumb{width:18px;height:18px;background:var(--red);border-radius:50%;border:none}
+#boot,#problem,noscript{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:20px 24px;border-radius:19px;min-width:190px}
+html:not([data-status=loading]) #boot,html:not([data-status=ready]) header,html:not([data-status=ready]) footer,html:not([data-status=unavailable]) #problem{display:none}
+@media(max-width:780px),(orientation:portrait){
+  :root{font-size:14px}
+  header{align-items:flex-start}
+  nav,.tools{gap:6px}
+  #github{width:42px;padding:0}
+  #github span{display:none}
+  button{padding-inline:13px}
+  footer{flex-direction:column;gap:12px}
+  .dock{padding-right:16px;gap:12px}
+  #speed{width:clamp(94px,35vw,158px)}
+  #expand{min-width:98px}
+}
+@media(max-width:410px){
+  :root{font-size:13px}
+  button,#github{padding-inline:10px;min-height:38px}
+  #github{width:38px;padding:0}
+  #language{min-width:37px;padding-inline:6px}
+  h1{font-size:clamp(23px,7.4vw,32px);max-width:36%}
+}
+@media(max-height:480px) and (orientation:landscape){
+  header{top:12px}
+  footer{bottom:12px;flex-direction:row}
+  #speed{width:85px}
+  .dock{padding:4px 10px 4px 4px;gap:7px}
+  #pause{height:38px;width:38px}
+  #reset{display:none}
+}
